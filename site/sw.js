@@ -1,6 +1,6 @@
 // Offline-Unterstützung: App-Hülle cachen, eigene Dateien immer zuerst frisch aus dem Netz holen.
 // Fremde Schnittstellen (ÖV, Wetter, Stadt, Karte) werden nicht zwischengespeichert.
-const CACHE = "assistant-v14";
+const CACHE = "assistant-v15";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/favicon.png"];
 
 self.addEventListener("install", e => {

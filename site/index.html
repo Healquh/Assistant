@@ -528,8 +528,12 @@ async function renderHeute(el) {
     const di = iso(heute);
     const woche = wochen.find(w => { const m = parseISO(w.montag); const s = new Date(m); s.setDate(m.getDate() + 6);
                                      return di >= w.montag && di <= iso(s); }) || wochen[0];
-    const inhalt = tagInhalt(woche, di, true);
-    $("h-menu").innerHTML = hitsHtml(woche) + `
+    // Wochenhit zuoberst im selben Feld, danach die Tagesmenüs (Berit, Gemsli …)
+    const hit = woche.quellen.filter(q => q.woche.length).map(q =>
+      `<div class="src" style="--c:${q.farbe}"><div class="n">${esc(q.name)} · Wochenhit</div>` +
+      q.woche.map(x => `<div class="dish">${esc(x.gericht)}</div>`).join("") + "</div>").join("");
+    const inhalt = hit + tagInhalt(woche, di, true);
+    $("h-menu").innerHTML = `
       <div class="card day today"><div class="ch"><h2>Mittagsmenüs heute</h2><a href="#menus" data-goto="menus">Ganze Woche →</a></div>
         ${inhalt || '<div class="none">Heute kein Mittagsmenü.</div>'}</div>`;
   } catch (e) {
