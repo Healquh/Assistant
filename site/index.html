@@ -84,6 +84,15 @@ nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;
 .abf .gross{font-size:21px;font-weight:700;margin:2px 0}
 .abf.bald,.abrow.bald{background:color-mix(in srgb,var(--c) 18%,var(--card));border-color:var(--c)}
 .abf{border-left-width:8px!important}
+.oevknoepfe{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.oevknoepfe button{font:inherit;border-radius:14px;padding:12px;font-weight:600;border:1px solid var(--line)}
+.oevknoepfe .gross{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:16px}
+.oevknoepfe .zweit{background:var(--card);color:var(--ink);font-size:15px}
+.hst{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-weight:600;color:var(--ink);
+  background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;text-align:left}
+.con .conkopf{display:flex;justify-content:space-between;align-items:baseline}.con .zeit{font-size:19px}
+.sek{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;margin-top:10px;font-size:14.5px}
+.sek .line{margin-top:1px}.sek.fuss .line{background:transparent;color:var(--ink);font-size:15px}
 #view-heute{font-size:14px;line-height:1.35}
 #view-heute .card{padding:10px 13px;margin-bottom:8px;border-radius:14px}
 #view-heute .ch h2{font-size:15px}#view-heute .ch a{font-size:13px}
@@ -209,8 +218,8 @@ async function ladeMenus() {
   return menuDaten;
 }
 
-async function ladeAbfahrten(limit) {
-  const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${OEV_STATION.id}&limit=${limit + 5}`);
+async function ladeAbfahrten(limit, station = OEV_STATION) {
+  const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${encodeURIComponent(station.id)}&limit=${limit + 5}`);
   const j = await r.json();
   const jetzt = Date.now();
   const zeit = s => new Date(s.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
@@ -597,19 +606,121 @@ function masse() {
 addEventListener("resize", masse);
 
 /* ============================ ÖV ============================ */
+// Zustand nur im Arbeitsspeicher: beim nächsten Öffnen der App wieder Guggeien.
+const oev = { station: OEV_STATION, modus: "tafel", auswahl: null, verbindungen: null, von: null };
+const tzZeit = s => new Date(String(s).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+
+function standort() {
+  return new Promise((ok, nein) => {
+    if (!navigator.geolocation) return nein(new Error("Dein Browser kennt keine Standortabfrage."));
+    navigator.geolocation.getCurrentPosition(p => ok(p.coords), e => nein(new Error(
+      e.code === 1 ? "Standortzugriff wurde nicht erlaubt. Du kannst ihn in den Website-Einstellungen von Chrome erlauben."
+                   : "Standort konnte nicht bestimmt werden.")), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  });
+}
+
+async function haltestellenInDerNaehe(anzahl) {
+  const c = await standort();
+  const j = await (await fetch(`https://transport.opendata.ch/v1/locations?x=${c.latitude}&y=${c.longitude}&type=station`)).json();
+  return (j.stations || []).filter(s => s.id && s.name).slice(0, anzahl)
+    .map(s => ({ id: s.id, name: s.name, distanz: s.distance }));
+}
+
+async function ladeVerbindungen(von) {
+  const p = new URLSearchParams({ from: von.id, to: OEV_STATION.id, limit: 4 });
+  const j = await (await fetch("https://transport.opendata.ch/v1/connections?" + p)).json();
+  return (j.connections || []).map(c => {
+    const ab = tzZeit(c.from.departure), an = tzZeit(c.to.arrival);
+    const delay = c.from.delay || 0;
+    const teile = (c.sections || []).map(x => x.journey
+      ? { typ: "fahrt", linie: `${x.journey.category || ""} ${x.journey.number || ""}`.trim(), richtung: x.journey.to,
+          ab: tzZeit(x.departure.departure), von: x.departure.station.name, an: tzZeit(x.arrival.arrival), bis: x.arrival.station.name,
+          kante: x.departure.platform }
+      : { typ: "fuss", min: Math.max(1, Math.round(((x.walk && x.walk.duration) || 0) / 60)), bis: x.arrival.station.name });
+    return { ab, an, delay, dauer: Math.round((an - ab) / 60000), umstiege: c.transfers || 0, teile,
+             min: Math.round((ab.getTime() + delay * 60000 - Date.now()) / 60000) };
+  });
+}
+
+const distText = m => m == null ? "" : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
+
+function verbindungHtml(v) {
+  const wege = v.teile.map(t => t.typ === "fahrt"
+    ? `<div class="sek"><span class="line">${esc(t.linie)}</span><div><b>${hhmm(t.ab)}</b> ${esc(t.von)}${t.kante ? ` <span class="muted">Kante ${esc(t.kante)}</span>` : ""}
+       <div class="muted">→ ${hhmm(t.an)} ${esc(t.bis)} · Richtung ${esc(t.richtung)}</div></div></div>`
+    : `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${t.min}′ zu Fuss → ${esc(t.bis)}</div></div>`).join("");
+  return `<div class="card con"><div class="conkopf"><b class="zeit">${hhmm(v.ab)}${v.delay > 0 ? ` <span class="late">+${v.delay}</span>` : ""} → ${hhmm(v.an)}</b>
+      <span class="muted">${v.min <= 0 ? "jetzt" : v.min + "′"}</span></div>
+    <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}</div>${wege}</div>`;
+}
+
+function oevStatus(laden) {
+  const standard = oev.station.id === OEV_STATION.id && oev.modus === "tafel";
+  $("status").innerHTML = standard
+    ? `<button class="reload" id="oevReload">↻ ${hhmm(new Date())}</button>`
+    : `<button class="reload" id="oevReset">↺ Guggeien</button>`;
+  if (standard) $("oevReload").onclick = laden;
+  else $("oevReset").onclick = () => { oev.station = OEV_STATION; oev.modus = "tafel"; renderOev($("view-oev")); };
+}
+
 async function renderOev(el) {
-  $("subtitle").textContent = OEV_STATION.name;
-  if (!el.querySelector(".card")) el.innerHTML = '<p class="muted">Lade Abfahrten …</p>';
-  const laden = async () => {
+  stopTimer();
+  const knoepfe = `<div class="oevknoepfe">
+      <button class="gross" id="btnHeim">🏠 Nach Hause</button>
+      <button class="zweit" id="btnWechsel">📍 Haltestelle wechseln</button></div>`;
+  const binde = () => {
+    $("btnHeim").onclick = () => waehle("heim");
+    $("btnWechsel").onclick = () => waehle("station");
+  };
+  const waehle = async art => {
+    stopTimer();
+    oev.modus = art === "heim" ? "wahl-heim" : "wahl-station";
+    $("subtitle").textContent = art === "heim" ? "Von wo nach Hause?" : "Haltestelle wählen";
+    oevStatus();
+    el.innerHTML = knoepfe + '<div class="card"><p class="muted">Suche Haltestellen in deiner Nähe …</p></div>';
+    binde();
     try {
-      el.innerHTML = '<div class="card">' + abfahrtenHtml(await ladeAbfahrten(20)) + "</div>";
-      $("status").innerHTML = `<button class="reload" id="oevReload">↻ ${hhmm(new Date())}</button>`;
-      $("oevReload").onclick = laden;
+      const liste = await haltestellenInDerNaehe(art === "heim" ? 3 : 4);
+      if (!liste.length) throw new Error("Keine Haltestellen in der Nähe gefunden.");
+      el.innerHTML = knoepfe + `<div class="card"><div class="ch"><h2>${art === "heim" ? "Abfahrt nach Guggeien von …" : "Haltestellen in der Nähe"}</h2></div>` +
+        liste.map((h, i) => `<button class="hst" data-i="${i}"><span>${esc(h.name)}</span><span class="muted">${distText(h.distanz)}</span></button>`).join("") + "</div>";
+      binde();
+      el.querySelectorAll(".hst").forEach(b => b.onclick = () => {
+        const h = liste[+b.dataset.i];
+        if (art === "heim") { oev.modus = "heim"; oev.von = h; } else { oev.modus = "tafel"; oev.station = h; }
+        renderOev(el);
+      });
     } catch (e) {
-      el.innerHTML = '<p class="err">Abfahrten konnten nicht geladen werden. Bist du online?</p>';
+      el.innerHTML = knoepfe + `<div class="card"><p class="err">${esc(e.message)}</p></div>`;
+      binde();
     }
   };
-  stopTimer();
+
+  if (oev.modus === "heim") {
+    $("subtitle").textContent = `${oev.von.name} → Guggeien`;
+    const laden = async () => {
+      try {
+        const v = await ladeVerbindungen(oev.von);
+        el.innerHTML = knoepfe + (v.length ? v.map(verbindungHtml).join("") : '<div class="card"><p class="muted">Keine Verbindungen gefunden.</p></div>');
+      } catch (e) { el.innerHTML = knoepfe + '<div class="card"><p class="err">Verbindungen konnten nicht geladen werden.</p></div>'; }
+      binde(); oevStatus();
+    };
+    el.innerHTML = knoepfe + '<div class="card"><p class="muted">Suche Verbindungen …</p></div>'; binde();
+    await laden();
+    timer = setInterval(laden, 60000);
+    return;
+  }
+  if (oev.modus !== "tafel") oev.modus = "tafel";
+  $("subtitle").textContent = oev.station.name;
+  if (!el.querySelector(".dep")) { el.innerHTML = knoepfe + '<p class="muted">Lade Abfahrten …</p>'; binde(); }
+  const laden = async () => {
+    try {
+      el.innerHTML = knoepfe + '<div class="card">' + abfahrtenHtml(await ladeAbfahrten(20, oev.station)) + "</div>";
+    } catch (e) {
+      el.innerHTML = knoepfe + '<p class="err">Abfahrten konnten nicht geladen werden. Bist du online?</p>';
+    }
+    binde(); oevStatus(laden);
+  };
   await laden();
   timer = setInterval(laden, 30000);
 }
@@ -620,6 +731,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") { wegSeit = Date.now(); stopTimer(); return; }
   if (!aktiv) return;
   menuDaten = null;                                   // nach Rückkehr frische Daten
+  if (Date.now() - wegSeit > 5 * 60000) { oev.station = OEV_STATION; oev.modus = "tafel"; }   // ÖV wieder auf Guggeien
   zeige(Date.now() - wegSeit > 30 * 60000 ? "heute" : aktiv.id);   // nach 30 Min. wieder Startseite
 });
 zeige(location.hash.slice(1) || "heute");
