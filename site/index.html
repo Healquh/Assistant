@@ -529,7 +529,7 @@ async function renderHeute(el) {
       const rows = await ladeAbfahrten(2);
       $("h-oev").innerHTML = abfahrtenHtml(rows);
       const n = rows[0];                                    // nächstmögliche Abfahrt → in SBB Richtung Bahnhof öffnen
-      $("h-sbb").innerHTML = n ? `<a class="sbbmini" href="${esc(sbbLink(OEV_STATION, OEV_STADT, n.plan))}" target="_blank" rel="noopener">SBB ↗</a>` : "";
+      $("h-sbb").innerHTML = n ? `<a class="sbbmini" href="${esc(sbbLink(OEV_STATION, OEV_STADT))}" target="_blank" rel="noopener">SBB ↗</a>` : "";
     }
     catch (e) { $("h-oev").innerHTML = '<p class="err">Abfahrten nicht verfügbar. Bist du online?</p>'; }
     $("status").textContent = "↻ " + hhmm(new Date());
@@ -728,12 +728,11 @@ async function ladeSchnellste(kandidaten) {
     if (gesehen.has(k)) return false; gesehen.add(k); return true; }).slice(0, 4);
 }
 
-// SBB-Link (Format, das sbb.ch selbst verwendet, getestet 12/2026):
-//   ?stops=Name_I<ID>~Name_I<ID>&day=JJJJ-MM-TT&time=HH_MM&moment=dep
-// Öffnet die Verbindung in SBB Mobile (falls Android den Link an die App gibt) oder auf sbb.ch.
-function sbbLink(von, ziel, ab) {
-  const halt = h => encodeURIComponent(h.name.replace(/[_~]/g, " ")).replace(/%20/g, "+") + "_I" + encodeURIComponent(h.id);
-  return `https://www.sbb.ch/de?stops=${halt(von)}~${halt(ziel)}&day=${iso(ab)}&time=${hhmm(ab).replace(":", "_")}&moment=dep`;
+// SBB-Link: app.sbbmobile.ch ist bei SBB Mobile als App-Link registriert → Android öffnet direkt die App
+// (Verbindungssuche von → nach, ab jetzt). Ohne App zeigt die Seite einen Link auf sbb.ch.
+// Format abgelesen von app.sbbmobile.ch (12/2026): /timetable?from=<Haltestellen-ID>&to=<ID>
+function sbbLink(von, ziel) {
+  return `https://app.sbbmobile.ch/timetable?from=${encodeURIComponent(von.id)}&to=${encodeURIComponent(ziel.id)}`;
 }
 
 const distText = m => m == null ? "" : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
@@ -748,7 +747,7 @@ function verbindungHtml(v) {
   return `<div class="card con ${v.ausweich ? "ausweich" : ""}">${v.ausweich ? `<div class="aw">Alternative: bis ${esc(OEV_AUSWEICH.name)}, dann zu Fuss</div>` : ""}<div class="conkopf"><b class="zeit">${hhmm(v.ab)}${v.delay > 0 ? ` <span class="late">+${v.delay}</span>` : ""} → ${hhmm(v.an)}</b>
       <span class="muted">${v.min <= 0 ? "jetzt" : v.min + "′"}</span></div>
     <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}${v.ausweich || v.start ? ` · zu Hause ca. ${hhmm(v.daheim)}` : ""}</div>${startFuss}${wege}${fuss}
-    <a class="sbb" href="${esc(sbbLink(v.von, v.ziel, v.ab))}" target="_blank" rel="noopener">In SBB öffnen ↗</a></div>`;
+    <a class="sbb" href="${esc(sbbLink(v.von, v.ziel))}" target="_blank" rel="noopener">In SBB öffnen ↗</a></div>`;
 }
 
 function oevStatus(laden) {
