@@ -1,0 +1,201 @@
+"""
+Menü-Quellen für die App. Jede Quelle ist eine Funktion (montag) -> QuellenErgebnis.
+
+  * Berit Klinik Speicher – Wochenmenü-PDF (Auslesen in berit_menu.py)
+  * Gemsli Teufen         – Menübild, per Texterkennung (tesseract) ausgelesen
+
+Neue Anbieter: Funktion schreiben und in QUELLEN eintragen.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import html
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import traceback
+from dataclasses import dataclass, field
+from functools import lru_cache
+from urllib.parse import urljoin
+
+import requests
+
+import berit_menu
+
+HEADERS = {"User-Agent": "Mozilla/5.0 (assistant-menu-reader)"}
+
+
+@dataclass
+class Eintrag:
+    datum: str          # ISO, z. B. 2026-11-30 (leer bei Wochenangeboten)
+    gericht: str
+    preis: str = ""
+    rubrik: str = ""
+
+
+@dataclass
+class QuellenErgebnis:
+    id: str
+    name: str
+    farbe: str
+    link: str
+    info: str = ""
+    bild: str = ""                                    # Originalbild des Menüs
+    dokument: str = ""                                # PDF-Link
+    eintraege: list[Eintrag] = field(default_factory=list)
+    woche: list[Eintrag] = field(default_factory=list)  # gilt jeden Tag (z. B. Berit Wochenhit)
+    fehler: str = ""
+
+
+# --------------------------------------------------------------------------- #
+# Berit Klinik Speicher (PDF)
+# --------------------------------------------------------------------------- #
+@lru_cache(maxsize=None)
+def _berit_karten():
+    return [k for k in berit_menu.finde_menukarten() if k.ist_wochenmenu]
+
+
+@lru_cache(maxsize=None)
+def _download(url: str) -> bytes:
+    return requests.get(url, headers=HEADERS, timeout=60).content
+
+
+def lade_berit(montag: dt.date) -> QuellenErgebnis:
+    r = QuellenErgebnis("berit", "Berit Speicher", "#2f7d5b", berit_menu.SEITE)
+    karten = _berit_karten()
+    passend = [k for k in karten if k.datum and k.datum <= montag + dt.timedelta(days=6)
+               and k.datum + dt.timedelta(days=7) > montag]
+    if not passend:
+        verf = ", ".join(k.titel for k in karten) or "keine"
+        r.fehler = f"Für diese Woche ist noch kein Wochenmenü online (verfügbar: {verf})."
+        return r
+    karte = passend[0]
+    r.dokument, r.info = karte.url, karte.titel
+    tage, wochenhit = berit_menu.parse_pdf_mit_wochenhit(_download(karte.url))
+    berit_menu.iso_ergaenzen(tage, karte.datum)
+    r.woche = [Eintrag("", re.sub(r"^wochen-?hit[:\s]*", "", g.beschreibung, flags=re.I).strip(), g.preis, "Wochenhit")
+               for g in wochenhit if g.beschreibung or g.preis]
+    for t in tage:
+        for rub in t.rubriken:
+            if re.search(r"abend|nacht|dinner", rub.name, re.I):      # nur Mittagessen
+                continue
+            for g in rub.gerichte:
+                r.eintraege.append(Eintrag(t.iso_datum, _kuerzen(g.beschreibung), g.preis, rub.name))
+    if not r.eintraege:
+        r.fehler = "PDF gefunden, aber keine Gerichte erkannt – bitte PDF direkt öffnen."
+    return r
+
+
+def _kuerzen(text: str) -> str:
+    return re.sub(r"^vegetarische\s+variante\s*:?\s*", "Vegi: ", text, flags=re.I)
+
+
+# --------------------------------------------------------------------------- #
+# Gemsli Teufen (Menübild -> Texterkennung)
+# --------------------------------------------------------------------------- #
+GEMSLI_SEITE = "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/"
+TAG_KURZ = {"mo": 0, "di": 1, "mi": 2, "do": 3, "fr": 4, "sa": 5, "so": 6}
+MONATE = {"januar": 1, "jan": 1, "februar": 2, "feb": 2, "märz": 3, "maerz": 3, "mär": 3, "april": 4, "apr": 4,
+          "mai": 5, "juni": 6, "jun": 6, "juli": 7, "jul": 7, "august": 8, "aug": 8, "september": 9, "sep": 9,
+          "oktober": 10, "okt": 10, "november": 11, "nov": 11, "dezember": 12, "dez": 12}
+# "Mo 30. November Siedwurst, ..."  (Mediävalziffern liest die Texterkennung teils als o/O/l)
+GEMSLI_TAG_RE = re.compile(r"^(Mo|Di|Mi|Do|Fr|Sa|So)\b\.?\s+([0-9oOlI]{1,2})\.?\s*([A-Za-zÄäÖöÜü]+)\s*(.*)$")
+GEMSLI_PREIS_RE = re.compile(r"^(?:Fr|CHF)\.?\s*([0-9oOlI]{1,3}[.,][0-9oOlI–-]{1,2})\s*$", re.I)
+
+
+def _ziffern(s: str) -> str:
+    return s.translate(str.maketrans("oOlI", "0011"))
+
+
+@lru_cache(maxsize=None)
+def _gemsli_bilder() -> tuple[str, ...]:
+    seite = requests.get(GEMSLI_SEITE, headers=HEADERS, timeout=30).text
+    bilder = []
+    for m in re.finditer(r'<img[^>]+?src="([^"]+)"', seite):
+        url = urljoin(GEMSLI_SEITE, html.unescape(m.group(1)))
+        if "/wp-content/uploads/" in url and not re.search(r"logo|icon|favicon", url, re.I):
+            url = re.sub(r"-\d+x\d+(\.\w+)$", r"\1", url)  # Originalgrösse statt Vorschaubild
+            if url not in bilder:
+                bilder.append(url)
+    bilder.sort(key=lambda u: (re.search(r"/uploads/(\d{4}/\d{2})/", u) or [None, ""])[1], reverse=True)
+    return tuple(bilder)
+
+
+@lru_cache(maxsize=None)
+def _ocr(url: str) -> str:
+    exe = shutil.which("tesseract")
+    if not exe:
+        return ""
+    fd, pfad = tempfile.mkstemp(suffix=".png")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(_download(url))
+        return subprocess.run([exe, pfad, "-", "-l", "deu", "--psm", "6"],
+                              capture_output=True, text=True, encoding="utf-8", timeout=60).stdout
+    finally:
+        os.remove(pfad)
+
+
+def lade_gemsli(montag: dt.date) -> QuellenErgebnis:
+    r = QuellenErgebnis("gemsli", "Gemsli Teufen", "#b5562f", GEMSLI_SEITE,
+                        info="Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00")
+    bilder = _gemsli_bilder()
+    if not bilder:
+        r.fehler = "Kein Menübild auf der Seite gefunden."
+        return r
+    r.bild = bilder[0]
+    if not shutil.which("tesseract"):
+        r.fehler = "Keine Texterkennung verfügbar – siehe Originalbild."
+        return r
+    for url in bilder[:4]:
+        eintraege = _gemsli_lesen(_ocr(url), montag)
+        if eintraege:
+            r.bild, r.eintraege = url, eintraege
+            return r
+    r.fehler = "Menübild konnte nicht automatisch gelesen werden – siehe Bild."
+    return r
+
+
+def _gemsli_lesen(text: str, montag: dt.date) -> list[Eintrag]:
+    eintraege, aktuell = [], None
+    for zeile in (z.strip() for z in text.splitlines()):
+        if not zeile:
+            continue
+        pm = GEMSLI_PREIS_RE.match(zeile)
+        tm = None if pm else GEMSLI_TAG_RE.match(zeile)
+        if tm and tm.group(3).lower() in MONATE:
+            monat = MONATE[tm.group(3).lower()]
+            jahr = montag.year + (montag.month == 12 and monat == 1) - (montag.month == 1 and monat == 12)
+            try:
+                datum = dt.date(jahr, monat, int(_ziffern(tm.group(2))))
+            except ValueError:
+                datum = montag + dt.timedelta(days=TAG_KURZ[tm.group(1).lower()])
+            aktuell = Eintrag(datum.isoformat(), tm.group(4).strip(), "", "Mittagsmenü")
+            eintraege.append(aktuell)
+        elif pm and aktuell:
+            aktuell.preis = "CHF " + _ziffern(pm.group(1)).replace(",", ".")
+            aktuell = None
+        elif aktuell:
+            aktuell.gericht = f"{aktuell.gericht} {zeile}".strip()
+    for e in eintraege:
+        e.gericht = re.sub(r"\s+,", ",", re.sub(r"-\s+(?=[A-ZÄÖÜ])", "-", e.gericht)).strip(" ,")
+    return eintraege
+
+
+# --------------------------------------------------------------------------- #
+QUELLEN = [lade_berit, lade_gemsli]
+
+
+def hole_alle(montag: dt.date) -> list[QuellenErgebnis]:
+    """Alle Quellen für eine Woche. Eine kaputte Quelle blockiert die anderen nicht."""
+    ergebnisse = []
+    for f in QUELLEN:
+        try:
+            ergebnisse.append(f(montag))
+        except Exception as e:
+            traceback.print_exc()
+            name = f.__name__.replace("lade_", "")
+            ergebnisse.append(QuellenErgebnis(name, name.capitalize(), "#777", "", fehler=f"Fehler beim Laden: {e}"))
+    return ergebnisse

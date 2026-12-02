@@ -1,30 +1,48 @@
-# Mein Tag – Mittagsmenüs & ÖV
+# Assistant
 
-Web-App fürs Handy:
-* **Menüs**: Berit Speicher (Wochenmenü-PDF inkl. Wochenhit) und Gemsli Teufen (Menübild, per Texterkennung) für die laufende Woche
-* **ÖV**: Live-Abfahrten ab St. Gallen, Guggeien (transport.opendata.ch)
+Persönliche Web-App fürs Handy (St. Gallen, Guggeien):
 
-## So funktioniert es
-GitHub Actions liest die Menüs werktags morgens und vormittags sowie sonntags automatisch aus
-(`scraper/build_data.py` → `site/data/menus.json`) und veröffentlicht den Ordner `site/` auf GitHub Pages.
-Die ÖV-Abfahrten lädt die App direkt live beim Öffnen.
+| Reiter | Inhalt | Quelle |
+|---|---|---|
+| **Heute** | Datum + Wetter, nächste 2 Busse, Wochenhit + Mittagsmenüs, neueste Mitteilungen, nächste Abfuhr | alle unten |
+| **Menüs** | Wochenmenüs Berit Speicher (PDF, inkl. Wochenhit) und Gemsli Teufen (Menübild, Texterkennung) | von GitHub vorab ausgelesen |
+| **ÖV** | Abfahrten Guggeien, „Nach Hause“ (inkl. schnellste Route und Ausweichziel Neudorf), Haltestelle wechseln, Karte | transport.opendata.ch, swisstopo |
+| **Wetter** | Jetzt, Stunden, 6 Tage; Regenmessung und Wetterstation der Stadt | Open-Meteo, Open Data Stadt St.Gallen |
+| **News** | Medienmitteilungen Stadtverwaltung und Stadtpolizei | Open Data Stadt St.Gallen |
+| **Abfuhr** | Kehricht, Papier, Karton (Abfuhrgebiet H) | Open Data Stadt St.Gallen |
 
-## Einrichten (einmalig)
-1. Neues **öffentliches** Repository auf GitHub anlegen und alle Dateien hochladen.
-2. Im Repository: **Settings → Pages → Build and deployment → Source: „GitHub Actions“**.
-3. **Actions**-Tab → Workflow „Menüs aktualisieren & veröffentlichen“ → **Run workflow**.
-4. Nach ca. 2 Minuten ist die App unter `https://<benutzername>.github.io/<repository>/` erreichbar.
-5. Auf dem Android-Handy in Chrome öffnen → Menü ⋮ → **„Zum Startbildschirm hinzufügen“ / „App installieren“**.
+## Aufbau
+```
+site/                 Web-App (GitHub Pages)
+  index.html          die ganze App (HTML, CSS, JavaScript)
+  sw.js               Offline-Unterstützung
+  data/menus.json     von GitHub erzeugt – nicht von Hand ändern
+  vendor/leaflet/     Kartenbibliothek (BSD-Lizenz)
+scraper/
+  build_data.py       erzeugt site/data/menus.json
+  quellen.py          Menü-Quellen (Berit, Gemsli) – neue Anbieter hier eintragen
+  berit_menu.py       liest das Berit-PDF; zur Fehlersuche: python scraper/berit_menu.py --raw
+  abfuhr_push.py      Push-Erinnerung am Vorabend (ntfy)
+.github/workflows/
+  update.yml          liest Menüs aus und veröffentlicht die App (werktags morgens/vormittags, sonntags)
+  abfuhr-push.yml     täglich ca. 18 Uhr: „Morgen: Kehricht“ usw.
+```
+Persönliche Daten (Adresse, Standort) liegen nirgends im Repository. Der Standort wird nur auf dem Handy
+verwendet, wenn „Nach Hause“ oder „Haltestelle wechseln“ gedrückt wird.
 
-## Anpassen
-* ÖV-Haltestelle: `OEV_STATION` in `site/index.html` (ID über https://transport.opendata.ch/v1/locations?query=…)
-* Weitere Menü-Anbieter: Funktion in `scraper/menu_web.py` schreiben und in `QUELLEN` eintragen
-* Weitere Module (z. B. Licht): Eintrag in `MODULE` in `site/index.html`
+## Anpassen (in `site/index.html`, ganz oben im Skript)
+* `OEV_STATION` – Heim-Haltestelle, `OEV_AUSWEICH` – Ausweichziel und Fussweg in Minuten
+* `ABFALL` – Strasse für das Abfuhrgebiet
+* `WETTER_ORT` – Koordinaten für die Wettervorhersage
+* `MODULE` – Reiter (neue einfach ergänzen)
+
+## Push-Erinnerung einrichten
+App **ntfy** installieren, geheimen Kanal abonnieren, dann `gh secret set NTFY_TOPIC --body "<kanal>"`.
+Test: `gh workflow run abfuhr-push.yml`.
 
 ## Lokal testen
 ```
-pip install -r requirements.txt     # zusätzlich: tesseract-ocr + tesseract-ocr-deu
+pip install -r requirements.txt     # zusätzlich: sudo apt install tesseract-ocr tesseract-ocr-deu
 python scraper/build_data.py
 python -m http.server -d site 8000  # → http://localhost:8000
 ```
-`scraper/menu_web.py` und `scraper/berit_menu.py` funktionieren weiterhin auch eigenständig (lokaler Server bzw. Kommandozeile).

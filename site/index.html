@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1f2421">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141614" media="(prefers-color-scheme: dark)">
 <title>Assistant</title>
 <meta name="apple-mobile-web-app-title" content="Assistant">
 <meta name="application-name" content="Assistant">
@@ -24,8 +25,8 @@ header .sub{color:var(--mut);font-size:13px;margin-top:2px;display:flex;justify-
 main{padding:14px 14px calc(90px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
 .view{display:none}.view.on{display:block}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav.tabs button{flex:1;border:0;background:none;color:var(--mut);font:inherit;font-size:12px;padding:9px 0 10px;display:flex;flex-direction:column;align-items:center;gap:2px}
-nav.tabs button svg{width:24px;height:24px}
+nav.tabs button{flex:1;border:0;background:none;color:var(--mut);font:inherit;font-size:11px;padding:8px 0 9px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button svg{width:22px;height:22px}
 nav.tabs button.on{color:var(--ink);font-weight:600}
 .chips{display:flex;gap:8px;margin:2px 0 12px;overflow-x:auto}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;white-space:nowrap}
@@ -71,19 +72,15 @@ details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut)
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
 .stats div{display:flex;flex-direction:column;background:var(--bg);border-radius:10px;padding:8px 10px}
 .stats b{font-size:17px}.stats span{color:var(--mut);font-size:12.5px}
-.wshort{display:flex;gap:12px;align-items:center;margin-top:6px}
-.wshort .ic{font-size:32px}.wshort>b{font-size:28px}
 .nlist .news{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
 .nlist .news:last-child{border-bottom:0}
 .news img{width:84px;height:62px;object-fit:cover;border-radius:8px;flex:none;background:var(--bg)}
 .news .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.04em}
 .news .nt{font-weight:600;margin-top:2px}.news .nl{color:var(--mut);font-size:14px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;height:22px}
-.abf{border-left:6px solid var(--c)}
-.abf .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.05em}
+.abf{border-left:8px solid var(--c)}
+.abf .n{display:flex;justify-content:space-between;align-items:center}
 .abf .gross{font-size:21px;font-weight:700;margin:2px 0}
 .abf.bald,.abrow.bald{background:color-mix(in srgb,var(--c) 18%,var(--card));border-color:var(--c)}
-.abf{border-left-width:8px!important}
 .oevknoepfe{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .oevknoepfe button{font:inherit;border-radius:14px;padding:12px;font-weight:600;border:1px solid var(--line)}
 .oevknoepfe .gross{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:16px}
@@ -92,7 +89,7 @@ nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;
   background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;text-align:left}
 .hst .nr{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;margin-right:10px}
 .hst.schnell{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hst.schnell .muted{color:var(--bg);opacity:.75}
-.card.info{background:color-mix(in srgb,#e0a458 18%,var(--card));border-color:#e0a458;font-size:14.5px}
+.card.tipp{background:color-mix(in srgb,#e0a458 18%,var(--card));border-color:#e0a458;font-size:14.5px}
 .karte{height:220px;border-radius:12px;margin-top:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
 .hstpin{background:#1f2421;color:#fff;border:2px solid #fff;border-radius:50%;font:700 12px/22px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .leaflet-container{font:inherit}
@@ -101,32 +98,27 @@ nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;
 .con .conkopf{display:flex;justify-content:space-between;align-items:baseline}.con .zeit{font-size:19px}
 .sek{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;margin-top:10px;font-size:14.5px}
 .sek .line{margin-top:1px}.sek.fuss .line{background:transparent;color:var(--ink);font-size:15px}
-#view-heute{font-size:14px;line-height:1.35}
-#view-heute .card{padding:10px 13px;margin-bottom:8px;border-radius:14px}
+#view-heute{font-size:14px;line-height:1.3}
+#view-heute .card{padding:10px 13px;margin-bottom:7px;border-radius:14px}
 #view-heute .ch h2{font-size:15px}#view-heute .ch a{font-size:13px}
 #view-heute .muted{font-size:12px}
 #view-heute .dep{padding:6px 0}#view-heute .line{font-size:13px;min-width:32px;padding:2px 6px}
 #view-heute .when b{font-size:17px}#view-heute .when .t{font-size:11.5px}
-#view-heute .hit{padding:8px 12px}#view-heute .hit .g{font-size:14.5px;margin-top:1px}#view-heute .hit .p{font-size:12.5px}
-#view-heute .src{margin-top:6px}#view-heute .dish{margin:3px 0}#view-heute .dish .p{font-size:12px}
+#view-heute .hit{padding:8px 12px}#view-heute .hit .g{font-size:14.5px;margin-top:1px}
+#view-heute .src{margin-top:6px}#view-heute .dish{margin:3px 0}
 #view-heute .nlist .news{padding:6px 0;gap:8px}#view-heute .news .n{font-size:10.5px}#view-heute .news .nt{font-size:14px}
 #view-heute .abliste{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
-#view-heute .abx{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px;border-left-width:4px!important}
+#view-heute .abx{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px}
 #view-heute .abx b{font-size:13px;white-space:nowrap}#view-heute .abx .t{font-size:11.5px;color:var(--mut)}#view-heute .abx.bald .t{color:var(--c);font-weight:700}#view-heute .pill{font-size:11px;padding:2px 9px}
-#view-heute .abrow .wann{font-size:13.5px}#view-heute .abrow .wann .t{font-size:11px}
 #view-heute .day.today{box-shadow:none}
 #view-heute .dish .p,#view-heute .hit .p{display:none}   /* keine Preise auf der Startseite */
 body.heute main{padding-top:10px;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 body.heute header{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:6px}
-#view-heute .card{margin-bottom:7px}#view-heute{line-height:1.3}
 #view-heute .ch{margin-bottom:1px}
-.abf .n{display:flex;justify-content:space-between;align-items:center}
 .pill{display:inline-block;background:var(--c);color:#fff;font-weight:700;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 11px}
 .hinweis{color:var(--c);font-weight:700;text-transform:none;letter-spacing:0;font-size:14px}
-.abliste{display:flex;flex-direction:column;gap:6px;margin-top:8px}
-.abx{border:1px solid var(--line)!important;border-left:6px solid var(--c)!important;border-radius:10px;padding:8px 10px}
-.abx.bald{border:2px solid var(--c)!important;border-left-width:6px!important}
-.abx.bald .wann .t{color:var(--c);font-weight:700}
+.abx{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px}
+.abx.bald{border:2px solid var(--c);border-left-width:4px;background:color-mix(in srgb,var(--c) 18%,var(--card))}
 .weitere{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .weitere span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}
 .abrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);border-radius:8px}
@@ -158,8 +150,10 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 
 <script>
 /* ======================================================================
-   Module: Jedes Modul hat id, Titel, Icon und eine render()-Funktion.
-   Neue Module (z. B. Licht/Hausautomation) einfach hier ergänzen.
+   Assistant – Startseite, Menüs, ÖV, Wetter, News, Abfuhr.
+   Jeder Reiter ist ein Eintrag in MODULE (id, Titel, render(), optional verlassen()).
+   Neue Reiter (z. B. Licht) dort ergänzen. Alle Daten kommen live aus offenen
+   Schnittstellen; nur die Menüs liest GitHub vorab aus (data/menus.json).
    ====================================================================== */
 const OEV_STATION = { id: "8589580", name: "St. Gallen, Guggeien" };
 // Ausweichziel, wenn (spät abends) kein Bus in nützlicher Zeit nach Guggeien fährt: von dort zu Fuss heim
@@ -175,6 +169,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-$
 const parseISO = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
 const hhmm = d => d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
 const $ = id => document.getElementById(id);
+const tzZeit = s => new Date(String(s).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));   // "+0100" -> "+01:00"
 
 const ICONS = {
   heute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
@@ -188,7 +183,7 @@ const ICONS = {
 const MODULE = [
   { id: "heute", titel: "Heute",        tab: "Heute", render: renderHeute, verlassen: stopTimer },
   { id: "menus", titel: "Mittagsmenüs", tab: "Menüs", render: renderMenus },
-  { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev,   verlassen: stopTimer },
+  { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev,   verlassen: () => { stopTimer(); oevLauf++; } },
   { id: "wetter", titel: "Wetter",      tab: "Wetter", render: renderWetter },
   { id: "news",   titel: "Mitteilungen", tab: "News",  render: renderNews },
   { id: "abfall", titel: "Abfuhr",      tab: "Abfuhr", render: renderAbfall },
@@ -232,10 +227,9 @@ async function ladeAbfahrten(limit, station = OEV_STATION) {
   const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${encodeURIComponent(station.id)}&limit=${limit + 5}`);
   const j = await r.json();
   const jetzt = Date.now();
-  const zeit = s => new Date(s.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
   return (j.stationboard || []).map(x => {
-    const plan = zeit(x.stop.departure);
-    const prog = x.stop.prognosis && x.stop.prognosis.departure ? zeit(x.stop.prognosis.departure)
+    const plan = tzZeit(x.stop.departure);
+    const prog = x.stop.prognosis && x.stop.prognosis.departure ? tzZeit(x.stop.prognosis.departure)
                : new Date(plan.getTime() + (x.stop.delay || 0) * 60000);
     const delay = x.stop.delay || Math.round((prog - plan) / 60000);
     return { linie: x.number || x.category, ziel: x.to, plan, min: Math.round((prog - jetzt) / 60000),
@@ -290,12 +284,10 @@ async function ladeAbfall() {
   if (abfallDaten && Date.now() - abfallDaten.zeit < 3600000) return abfallDaten.liste;
   const ab = new Date(); ab.setHours(0, 0, 0, 0);
   const where = `strasse="${ABFALL.strasse}" and zeit>="${ab.toISOString()}" and sammlung in (${ABFALL.arten.map(a => `"${a}"`).join(",")})`;
-  const url = "https://daten.stadt.sg.ch/api/explore/v2.1/catalog/datasets/abfuhrdaten-stadt-stgallen/records?" +
-              new URLSearchParams({ select: "sammlung,zeit,titel", where, order_by: "zeit", limit: 100 });
   try {
-    const j = await (await fetch(url)).json();
     // "zeit" = Abholzeitpunkt (z. B. 07:00); "datum" im Datensatz ist um einen Tag verschoben
-    const liste = (j.results || []).map(r => ({ art: r.sammlung, tag: new Date(r.zeit), titel: r.titel }));
+    const liste = (await odsQuery("abfuhrdaten-stadt-stgallen", { select: "sammlung,zeit", where, order_by: "zeit", limit: 100 }))
+      .map(r => ({ art: r.sammlung, tag: new Date(r.zeit) }));
     abfallDaten = { zeit: Date.now(), liste };
     try { localStorage.setItem("abfall", JSON.stringify(liste)); } catch (e) {}
     return liste;
@@ -362,6 +354,7 @@ async function ladeVorhersage() {
     hourly: "temperature_2m,precipitation_probability,weather_code",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset" });
   const d = await (await fetch("https://api.open-meteo.com/v1/forecast?" + p)).json();
+  if (!d.current || !d.daily || !d.hourly) throw new Error(d.reason || "Wetterdaten unvollständig");
   wetterCache = { t: Date.now(), d };
   return d;
 }
@@ -387,9 +380,9 @@ async function ladeStationGestern() {
   return { ...a, bis };
 }
 
-const seitText = iso => {
-  if (!iso) return "länger nicht";
-  const h = (Date.now() - new Date(iso)) / 3600000;
+const seitText = zeitpunkt => {
+  if (!zeitpunkt) return "länger nicht";
+  const h = (Date.now() - new Date(zeitpunkt)) / 3600000;
   return h < 1 ? "vor " + Math.max(1, Math.round(h * 60)) + " Min." : h < 48 ? "vor " + Math.round(h) + " Std." : "vor " + Math.round(h / 24) + " Tagen";
 };
 
@@ -400,7 +393,7 @@ async function renderWetter(el) {
   try { v = await ladeVorhersage(); }
   catch (e) { el.innerHTML = '<p class="err">Wetter konnte nicht geladen werden. Bist du online?</p>'; return; }
   const c = v.current, [ic, txt] = wc(c.weather_code);
-  const jetztIdx = v.hourly.time.findIndex(t => new Date(t) >= new Date(Date.now() - 3600000));
+  const jetztIdx = Math.max(0, v.hourly.time.findIndex(t => new Date(t) >= new Date(Date.now() - 3600000)));
   const std = v.hourly.time.slice(jetztIdx, jetztIdx + 12).map((t, i) => {
     const k = jetztIdx + i;
     return `<div class="hr"><span class="muted">${t.slice(11, 13)}h</span><span class="ic">${wc(v.hourly.weather_code[k])[0]}</span>
@@ -440,18 +433,9 @@ async function renderWetter(el) {
 }
 
 function wetterHeader(v) {
-  const c = v.current, [ic, txt] = wc(c.weather_code);
+  const c = v.current, [ic] = wc(c.weather_code);
   return `<span class="ic">${ic}</span><span><b>${rund(c.temperature_2m)}°</b>
     <small>${rund(v.daily.temperature_2m_min[0])}°/${rund(v.daily.temperature_2m_max[0])}° · 💧${v.daily.precipitation_probability_max[0] ?? 0}%</small></span>`;
-}
-
-function wetterKachel(v, regen) {
-  const c = v.current, [ic, txt] = wc(c.weather_code);
-  const nass = regen && regen.filter(s => s.regnet).map(s => s.name);
-  return `<div class="card"><div class="ch"><h2>Wetter</h2><a href="#wetter" data-goto="wetter">Mehr →</a></div>
-    <div class="wshort"><span class="ic">${ic}</span><b>${rund(c.temperature_2m)}°</b>
-      <div><div>${txt}</div><div class="muted">Heute ${rund(v.daily.temperature_2m_min[0])}° / ${rund(v.daily.temperature_2m_max[0])}° · Regen ${v.daily.precipitation_probability_max[0] ?? 0}%</div>
-      ${regen ? `<div class="muted">Stadt: ${nass.length ? "Regen in " + esc(nass.join(", ")) : "überall trocken"}</div>` : ""}</div></div></div>`;
 }
 
 /* ============================ News ============================ */
@@ -464,7 +448,7 @@ let newsCache = null, newsFilter = "stadt";
 function htmlZuText(html) {           // Inhalt nur als Text übernehmen (kein fremdes HTML in der App)
   const doc = new DOMParser().parseFromString(html || "", "text/html");
   const lead = (doc.querySelector("strong") || {}).textContent || "";
-  return lead.replace(/​/g, "").replace(/\s+/g, " ").trim();
+  return lead.replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
 }
 
 async function ladeNews() {
@@ -472,7 +456,7 @@ async function ladeNews() {
   const d = {};
   await Promise.all(NEWS.map(async n => {
     d[n.id] = (await odsQuery(n.ds, { select: "title,link,published,description,bild", order_by: "published desc", limit: 20 }))
-      .map(r => ({ quelle: n, titel: (r.title || "").replace(/​/g, "").trim(), link: r.link, zeit: new Date(r.published),
+      .map(r => ({ quelle: n, titel: (r.title || "").replace(/\u200b/g, "").trim(), link: r.link, zeit: new Date(r.published),
                    lead: htmlZuText(r.description), bild: r.bild && r.bild.url ? r.bild.url : "" }));
   }));
   newsCache = { t: Date.now(), d };
@@ -617,8 +601,9 @@ addEventListener("resize", masse);
 
 /* ============================ ÖV ============================ */
 // Zustand nur im Arbeitsspeicher: beim nächsten Öffnen der App wieder Guggeien.
-const oev = { station: OEV_STATION, modus: "tafel", auswahl: null, verbindungen: null, von: null };
-const tzZeit = s => new Date(String(s).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+const oev = { station: OEV_STATION, modus: "tafel", von: null, kandidaten: null };
+// Jede neue ÖV-Ansicht erhöht oevLauf; Antworten/Timer älterer Ansichten werden verworfen.
+let oevLauf = 0;
 
 function standort() {
   return new Promise((ok, nein) => {
@@ -640,7 +625,7 @@ async function haltestellenInDerNaehe(anzahl = 10) {
 }
 
 // Kleine Karte (Leaflet, im Projekt mitgeliefert; Kartenbild: swisstopo) – wird erst bei Bedarf geladen
-let leafletLaden = null;
+let leafletLaden = null, karteAktiv = null;
 function ladeLeaflet() {
   if (window.L) return Promise.resolve();
   if (!leafletLaden) leafletLaden = new Promise((ok, nein) => {
@@ -651,7 +636,9 @@ function ladeLeaflet() {
 }
 async function zeigeKarte(el, liste, beiWahl) {
   try { await ladeLeaflet(); } catch (e) { el.remove(); return; }
-  const karte = L.map(el, { zoomControl: false, attributionControl: true });
+  if (!el.isConnected) return;                                   // Ansicht inzwischen gewechselt
+  if (karteAktiv) karteAktiv.remove();
+  const karte = karteAktiv = L.map(el, { zoomControl: false, attributionControl: true });
   karte.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
   L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg",
     { maxZoom: 18, attribution: "© swisstopo" }).addTo(karte);
@@ -742,6 +729,8 @@ function oevStatus(laden) {
 
 async function renderOev(el) {
   stopTimer();
+  const lauf = ++oevLauf, gueltig = () => lauf === oevLauf;
+  const starteTimer = (f, ms) => { if (gueltig()) { stopTimer(); timer = setInterval(f, ms); } };
   const knoepfe = `<div class="oevknoepfe">
       <button class="gross" id="btnHeim">🏠 Nach Hause</button>
       <button class="zweit" id="btnWechsel">📍 Haltestelle wechseln</button></div>`;
@@ -751,6 +740,7 @@ async function renderOev(el) {
   };
   const waehle = async art => {
     stopTimer();
+    const lauf = ++oevLauf;
     oev.modus = art === "heim" ? "wahl-heim" : "wahl-station";
     $("subtitle").textContent = art === "heim" ? "Von wo nach Hause?" : "Haltestelle wählen";
     oevStatus();
@@ -758,6 +748,7 @@ async function renderOev(el) {
     binde();
     try {
       const alle = await haltestellenInDerNaehe();
+      if (lauf !== oevLauf) return;                 // inzwischen etwas anderes gewählt
       if (!alle.length) throw new Error("Keine Haltestellen in der Nähe gefunden.");
       const liste = alle.slice(0, art === "heim" ? 3 : 4); liste.ich = alle.ich;
       el.innerHTML = knoepfe + `<div class="card"><div class="ch"><h2>${art === "heim" ? "Abfahrt nach Guggeien von …" : "Haltestellen in der Nähe"}</h2></div>` +
@@ -774,6 +765,7 @@ async function renderOev(el) {
       if (art === "heim") $("btnSchnell").onclick = () => { oev.modus = "schnell"; oev.kandidaten = alle; renderOev(el); };
       zeigeKarte($("hstKarte"), liste, nimm);
     } catch (e) {
+      if (lauf !== oevLauf) return;
       el.innerHTML = knoepfe + `<div class="card"><p class="err">${esc(e.message)}</p></div>`;
       binde();
     }
@@ -784,16 +776,17 @@ async function renderOev(el) {
     const laden = async () => {
       try {
         const v = await ladeSchnellste(oev.kandidaten);
+        if (!gueltig()) return;
         el.innerHTML = knoepfe + (v.length
-          ? `<div class="card info"><b>Am schnellsten:</b> zu Fuss zur Haltestelle <b>${esc(v[0].start.name)}</b> (${v[0].fussStart}′) – zu Hause ca. <b>${hhmm(v[0].daheim)}</b></div>` +
-            v.map((x, i) => verbindungHtml(x)).join("")
+          ? `<div class="card tipp"><b>Am schnellsten:</b> zu Fuss zur Haltestelle <b>${esc(v[0].start.name)}</b> (${v[0].fussStart}′) – zu Hause ca. <b>${hhmm(v[0].daheim)}</b></div>` +
+            v.map(verbindungHtml).join("")
           : '<div class="card"><p class="muted">Keine Verbindung in nächster Zeit gefunden.</p></div>');
-      } catch (e) { el.innerHTML = knoepfe + '<div class="card"><p class="err">Verbindungen konnten nicht geladen werden.</p></div>'; }
+      } catch (e) { if (!gueltig()) return; el.innerHTML = knoepfe + '<div class="card"><p class="err">Verbindungen konnten nicht geladen werden.</p></div>'; }
       binde(); oevStatus();
     };
     el.innerHTML = knoepfe + '<div class="card"><p class="muted">Vergleiche Verbindungen ab allen Haltestellen in der Nähe …</p></div>'; binde();
     await laden();
-    timer = setInterval(laden, 120000);
+    starteTimer(laden, 120000);
     return;
   }
   if (oev.modus === "heim") {
@@ -801,28 +794,29 @@ async function renderOev(el) {
     const laden = async () => {
       try {
         const v = await ladeHeimweg(oev.von);
+        if (!gueltig()) return;
         el.innerHTML = knoepfe + (v.length ? v.map(verbindungHtml).join("") : '<div class="card"><p class="muted">Keine Verbindungen gefunden.</p></div>');
-      } catch (e) { el.innerHTML = knoepfe + '<div class="card"><p class="err">Verbindungen konnten nicht geladen werden.</p></div>'; }
+      } catch (e) { if (!gueltig()) return; el.innerHTML = knoepfe + '<div class="card"><p class="err">Verbindungen konnten nicht geladen werden.</p></div>'; }
       binde(); oevStatus();
     };
     el.innerHTML = knoepfe + '<div class="card"><p class="muted">Suche Verbindungen …</p></div>'; binde();
     await laden();
-    timer = setInterval(laden, 60000);
+    starteTimer(laden, 60000);
     return;
   }
-  if (oev.modus !== "tafel") oev.modus = "tafel";
+  oev.modus = "tafel";
   $("subtitle").textContent = oev.station.name;
   if (!el.querySelector(".dep")) { el.innerHTML = knoepfe + '<p class="muted">Lade Abfahrten …</p>'; binde(); }
   const laden = async () => {
-    try {
-      el.innerHTML = knoepfe + '<div class="card">' + abfahrtenHtml(await ladeAbfahrten(20, oev.station)) + "</div>";
-    } catch (e) {
-      el.innerHTML = knoepfe + '<p class="err">Abfahrten konnten nicht geladen werden. Bist du online?</p>';
-    }
+    let html;
+    try { html = '<div class="card">' + abfahrtenHtml(await ladeAbfahrten(20, oev.station)) + "</div>"; }
+    catch (e) { html = '<p class="err">Abfahrten konnten nicht geladen werden. Bist du online?</p>'; }
+    if (!gueltig()) return;
+    el.innerHTML = knoepfe + html;
     binde(); oevStatus(laden);
   };
   await laden();
-  timer = setInterval(laden, 30000);
+  starteTimer(laden, 30000);
 }
 
 /* ============================ Start ============================ */

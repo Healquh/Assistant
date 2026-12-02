@@ -2,33 +2,23 @@
 """
 berit_menu.py – liest die Wochenmenüs von https://speicher.beritklinik.ch/speisekarten aus.
 
-Ablauf:
-  1. Lädt die Speisekarten-Seite und sucht in den eingebetteten Next.js-Daten
-     alle Einträge (Titel + PDF-URL) der Akkordeon-Untermenüs.
-  2. Lädt das gewünschte Wochenmenü-PDF herunter.
-  3. Extrahiert die Gerichte pro Wochentag (Spalten-Layout) und gibt sie als
-     Text, JSON, CSV oder Markdown aus.
+  1. Findet auf der Speisekarten-Seite (eingebettete Next.js-Daten) alle Menükarten mit PDF-Link.
+  2. Liest aus dem Wochenmenü-PDF die Gerichte pro Wochentag (Spalten-Layout) und den Wochenhit.
 
-Installation:   pip install requests pdfplumber
-Beispiele:
-  python berit_menu.py --list                  # verfügbare Menükarten anzeigen
-  python berit_menu.py                         # aktuellstes Wochenmenü als Text
-  python berit_menu.py --heute                 # nur das heutige Menü
-  python berit_menu.py --woche 23.11.2026 -f json -o menu.json
-  python berit_menu.py --alle -f csv -o menues.csv
-  python berit_menu.py --pdf datei.pdf         # lokales PDF auswerten
-  python berit_menu.py --raw                   # Rohtext (zur Fehlersuche)
+Wird von quellen.py genutzt. Zur Fehlersuche auch direkt aufrufbar:
+  python scraper/berit_menu.py            # aktuellstes Wochenmenü als Text
+  python scraper/berit_menu.py --list     # verfügbare Menükarten
+  python scraper/berit_menu.py --raw      # Rohtext des PDFs
+  python scraper/berit_menu.py --pdf datei.pdf
 """
 from __future__ import annotations
 
 import argparse
-import csv
 import datetime as dt
 import io
-import json
 import re
 import sys
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 
 import requests
 
@@ -153,12 +143,8 @@ def _ist_fett(zeile) -> bool:
 WOCHENHIT_RE = re.compile(r"^wochen-?hit", re.I)
 
 
-def parse_pdf(pdf_bytes: bytes) -> list[Tag]:
-    return parse_pdf_mit_wochenhit(pdf_bytes)[0]
-
-
 def parse_pdf_mit_wochenhit(pdf_bytes: bytes) -> tuple[list[Tag], list[Gericht]]:
-    """Wie parse_pdf, liefert zusätzlich den Wochenhit (gilt jeden Tag) separat."""
+    """Liest die Tagesspalten und – separat – den Wochenhit (gilt jeden Tag)."""
     tage: list[Tag] = []
     wochenhit: list[Gericht] = []
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
@@ -188,7 +174,7 @@ def parse_pdf_mit_wochenhit(pdf_bytes: bytes) -> tuple[list[Tag], list[Gericht]]
                 for r in teil.rubriken:
                     for g in r.gerichte:
                         # "Als Vorspeise CHF 8.50" -> als Zusatzpreis zum vorherigen Gericht
-                        if wochenhit and re.match(r"^(als|als\s+)?\s*(vorspeise|kleine portion|halbe portion)",
+                        if wochenhit and re.match(r"^(als\s+)?(vorspeise|kleine portion|halbe portion)",
                                                   g.beschreibung, re.I):
                             wochenhit[-1].preis = f"{wochenhit[-1].preis} · {g.beschreibung} {g.preis}".strip(" ·")
                         elif g.beschreibung or g.preis:
@@ -281,7 +267,7 @@ def _preis_norm(p: str) -> str:
     return "CHF " + p
 
 
-def _iso_ergaenzen(tage: list[Tag], wochenstart: dt.date | None):
+def iso_ergaenzen(tage: list[Tag], wochenstart: dt.date | None):
     for t in tage:
         m = re.match(r"(\d{1,2})\.?\s*([A-Za-zäÄ]{3})", t.datum)
         if m and m.group(2).lower()[:3] in MONATE:
@@ -299,10 +285,12 @@ def _iso_ergaenzen(tage: list[Tag], wochenstart: dt.date | None):
 
 
 # --------------------------------------------------------------------------- #
-# 3) Ausgabe
+# 3) Fehlersuche über die Kommandozeile
 # --------------------------------------------------------------------------- #
-def als_text(titel: str, tage: list[Tag]) -> str:
+def als_text(titel: str, tage: list[Tag], wochenhit: list[Gericht]) -> str:
     out = [f"== {titel} =="]
+    for g in wochenhit:
+        out.append(f"[Wochenhit] {g.beschreibung}" + (f"  ({g.preis})" if g.preis else ""))
     for t in tage:
         out.append(f"\n{t.wochentag} {t.datum}".rstrip())
         for r in t.rubriken:
@@ -313,109 +301,38 @@ def als_text(titel: str, tage: list[Tag]) -> str:
     return "\n".join(out)
 
 
-def als_markdown(titel: str, tage: list[Tag]) -> str:
-    out = [f"# {titel}"]
-    for t in tage:
-        out.append(f"\n## {t.wochentag} {t.datum}".rstrip())
-        for r in t.rubriken:
-            if r.name:
-                out.append(f"\n**{r.name}**\n")
-            for g in r.gerichte:
-                out.append(f"- {g.beschreibung}" + (f" — {g.preis}" if g.preis else ""))
-    return "\n".join(out)
-
-
-def zeilen_flach(titel: str, tage: list[Tag]):
-    for t in tage:
-        for r in t.rubriken:
-            for g in r.gerichte:
-                yield {"menukarte": titel, "wochentag": t.wochentag, "datum": t.iso_datum or t.datum,
-                       "rubrik": r.name, "gericht": g.beschreibung, "preis": g.preis}
-
-
-# --------------------------------------------------------------------------- #
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Wochenmenüs der Berit Klinik Speicher auslesen")
+    ap = argparse.ArgumentParser(description="Wochenmenü der Berit Klinik Speicher auslesen (Fehlersuche)")
     ap.add_argument("--list", action="store_true", help="verfügbare Menükarten anzeigen")
-    ap.add_argument("--woche", help="Wochenmenü nach Startdatum, z. B. 30.11.2026")
-    ap.add_argument("--alle", action="store_true", help="alle Wochenmenüs auslesen")
-    ap.add_argument("--heute", action="store_true", help="nur das Menü von heute")
     ap.add_argument("--pdf", help="lokale PDF-Datei statt Download")
-    ap.add_argument("-f", "--format", choices=["text", "json", "csv", "md"], default="text")
-    ap.add_argument("-o", "--output", help="Ausgabedatei (Standard: Bildschirm)")
-    ap.add_argument("--raw", action="store_true", help="Rohtext der PDFs ausgeben (Fehlersuche)")
+    ap.add_argument("--raw", action="store_true", help="Rohtext des PDFs ausgeben")
     a = ap.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
 
     if a.pdf:
         with open(a.pdf, "rb") as fh:
-            auswahl = [(Menukarte(a.pdf, a.pdf, _datum_aus_titel(a.pdf)), fh.read())]
+            karte, daten = Menukarte(a.pdf, a.pdf, _datum_aus_titel(a.pdf)), fh.read()
     else:
         karten = finde_menukarten()
-        if not karten:
-            sys.exit("Keine Menükarten auf der Seite gefunden.")
         if a.list:
             for k in karten:
                 print(f"{k.titel:30} {k.url}")
             return
-        wochen = [k for k in karten if k.ist_wochenmenu] or karten
-        if a.woche:
-            ziel = _datum_aus_titel(a.woche)
-            wochen = [k for k in wochen if k.datum == ziel or a.woche in k.titel]
-            if not wochen:
-                sys.exit(f"Kein Wochenmenü für {a.woche} gefunden. Verfügbar: "
-                         + ", ".join(k.titel for k in karten))
-        elif a.heute:
-            heute = dt.date.today()
-            passend = [k for k in wochen if k.datum and k.datum <= heute < k.datum + dt.timedelta(days=7)]
-            wochen = passend or wochen[:1]
-        elif not a.alle:
-            wochen = sorted(wochen, key=lambda k: k.datum or dt.date.min, reverse=True)[:1]
-        auswahl = [(k, requests.get(k.url, headers=HEADERS, timeout=60).content) for k in wochen]
+        wochen = sorted([k for k in karten if k.ist_wochenmenu] or karten,
+                        key=lambda k: k.datum or dt.date.min, reverse=True)
+        if not wochen:
+            sys.exit("Keine Menükarten auf der Seite gefunden.")
+        karte = wochen[0]
+        daten = requests.get(karte.url, headers=HEADERS, timeout=60).content
 
     if a.raw:
-        for k, daten in auswahl:
-            print(f"===== {k.titel} =====")
-            with pdfplumber.open(io.BytesIO(daten)) as pdf:
-                for i, p in enumerate(pdf.pages, 1):
-                    print(f"--- Seite {i} ---\n{p.extract_text(layout=True) or ''}")
+        with pdfplumber.open(io.BytesIO(daten)) as pdf:
+            for i, p in enumerate(pdf.pages, 1):
+                print(f"--- Seite {i} ---\n{p.extract_text(layout=True) or ''}")
         return
-
-    ergebnis = []
-    for k, daten in auswahl:
-        tage = parse_pdf(daten)
-        _iso_ergaenzen(tage, k.datum)
-        if a.heute:
-            h = dt.date.today().isoformat()
-            tage = [t for t in tage if t.iso_datum == h]
-        ergebnis.append((k, tage))
-
-    if a.format == "json":
-        txt = json.dumps([{"menukarte": k.titel, "url": k.url,
-                           "wochenstart": k.datum.isoformat() if k.datum else None,
-                           "tage": [asdict(t) for t in tage]} for k, tage in ergebnis],
-                         ensure_ascii=False, indent=2)
-    elif a.format == "csv":
-        buf = io.StringIO()
-        w = csv.DictWriter(buf, ["menukarte", "wochentag", "datum", "rubrik", "gericht", "preis"],
-                           delimiter=";")
-        w.writeheader()
-        for k, tage in ergebnis:
-            w.writerows(zeilen_flach(k.titel, tage))
-        txt = buf.getvalue()
-    else:
-        f = als_markdown if a.format == "md" else als_text
-        txt = "\n\n".join(f(k.titel, tage) for k, tage in ergebnis)
-        if a.heute and not any(t for _, t in ergebnis):
-            txt += "\n(Für heute ist kein Menü eingetragen.)"
-
-    if a.output:
-        # utf-8-sig, damit Excel die Umlaute in CSV korrekt anzeigt
-        with open(a.output, "w", encoding="utf-8-sig" if a.format == "csv" else "utf-8", newline="") as fh:
-            fh.write(txt)
-        print(f"Gespeichert: {a.output}")
-    else:
-        sys.stdout.reconfigure(encoding="utf-8")
-        print(txt)
+    tage, wochenhit = parse_pdf_mit_wochenhit(daten)
+    iso_ergaenzen(tage, karte.datum)
+    print(als_text(karte.titel, tage, wochenhit))
 
 
 if __name__ == "__main__":

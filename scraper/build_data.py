@@ -11,7 +11,7 @@ from dataclasses import asdict
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(__file__))
-import menu_web  # noqa: E402
+import quellen  # noqa: E402
 
 ZIEL = os.path.join(os.path.dirname(__file__), "..", "site", "data", "menus.json")
 
@@ -22,14 +22,12 @@ def main():
     montag = heute - dt.timedelta(days=heute.weekday())
     wochen = []
     for m in (montag, montag + dt.timedelta(days=7)):
-        quellen = menu_web.hole_alle(m, neu_laden=True)
+        ergebnisse = quellen.hole_alle(m)   # Seiten/Bilder werden pro Lauf nur einmal geladen (Cache)
         bis = (m + dt.timedelta(days=6)).isoformat()
         daten = []
-        for q in quellen:
+        for q in ergebnisse:
             d = asdict(q)
-            # nur Einträge dieser Woche
-            d["eintraege"] = [e for e in d["eintraege"] or [] if m.isoformat() <= e["datum"] <= bis]
-            d["woche"] = d["woche"] or []
+            d["eintraege"] = [e for e in d["eintraege"] if m.isoformat() <= e["datum"] <= bis]   # nur diese Woche
             daten.append(d)
         wochen.append({"montag": m.isoformat(), "quellen": daten})
         for q in daten:
