@@ -91,10 +91,15 @@ def lade_berit(montag: dt.date) -> QuellenErgebnis:
             if NUR_MITTAG and re.search(r"abend|nacht|dinner", rub.name, re.I):
                 continue
             for g in rub.gerichte:
-                r.eintraege.append(Eintrag(t.iso_datum, g.beschreibung, g.preis, rub.name))
+                r.eintraege.append(Eintrag(t.iso_datum, kuerzen(g.beschreibung), g.preis, rub.name))
     if not r.eintraege:
         r.fehler = "PDF gefunden, aber keine Gerichte erkannt – bitte PDF direkt öffnen."
     return r
+
+
+def kuerzen(text: str) -> str:
+    """Lange Standardbezeichnungen abkürzen."""
+    return re.sub(r"^vegetarische\s+variante\s*:?\s*", "Vegi: ", text, flags=re.I)
 
 
 # --------------------------------------------------------------------------- #

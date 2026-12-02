@@ -35,7 +35,10 @@ nav.tabs button.on{color:var(--ink);font-weight:600}
 .src .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.05em}
 .dish{margin:5px 0}.dish .p{color:var(--mut);font-size:13.5px;white-space:nowrap}
 .none{color:var(--mut);font-style:italic;font-size:14px;margin-top:10px}
-.hit{border-left:6px solid var(--c)}
+.stick{position:sticky;top:var(--hh,64px);z-index:4;background:var(--bg);margin:0 -14px 4px;padding:6px 14px 8px}
+.stick .card{margin-bottom:6px;box-shadow:0 4px 12px rgba(0,0,0,.06)}
+.day{scroll-margin-top:calc(var(--hh,64px) + var(--sh,0px) + 8px)}
+.hit{border-left:6px solid var(--c);padding:10px 14px}
 .hit .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.05em;display:flex;justify-content:space-between}
 .hit .n span{color:var(--mut);font-weight:500;text-transform:none;letter-spacing:0}
 .hit .g{font-size:17px;font-weight:600;margin-top:3px}.hit .p{color:var(--mut);font-size:14px}
@@ -140,10 +143,12 @@ async function renderMenus(el) {
       `<button class="chip ${i === wochenIndex ? "on" : ""}" data-w="${i}">${i === 0 ? "Diese Woche" : "Nächste Woche"}</button>`).join("") + "</div>";
   }
   // Wochenangebote (z. B. Berit Wochenhit)
+  let hits = "";
   for (const q of woche.quellen) for (const x of q.woche) {
-    h += `<div class="card hit" style="--c:${q.farbe}"><div class="n">${esc(q.name)} · ${esc(x.rubrik || "Wochenangebot")}<span>jeden Tag</span></div>
+    hits += `<div class="card hit" style="--c:${q.farbe}"><div class="n">${esc(q.name)} · ${esc(x.rubrik || "Wochenangebot")}<span>jeden Tag</span></div>
           <div class="g">${esc(x.gericht)}</div>${x.preis ? `<div class="p">${esc(x.preis)}</div>` : ""}</div>`;
   }
+  if (hits) h += `<div class="stick">${hits}</div>`;
   // Tage
   const daten = new Set(woche.quellen.flatMap(q => q.eintraege.map(e => e.datum)));
   const tage = [...daten].some(d => parseISO(d).getDay() % 6 === 0) ? 7 : 5;
@@ -177,9 +182,18 @@ async function renderMenus(el) {
   h += "</details>";
   el.innerHTML = h;
   el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wochenIndex = +b.dataset.w; renderMenus(el); });
+  masse();
   const t = el.querySelector(".day.today");
   if (t) setTimeout(() => t.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
 }
+
+function masse() {
+  const r = document.documentElement.style;
+  r.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
+  const st = document.querySelector(".view.on .stick");
+  r.setProperty("--sh", (st ? st.offsetHeight : 0) + "px");
+}
+addEventListener("resize", masse);
 
 /* ============================ ÖV ============================ */
 let oevTimer = null;
