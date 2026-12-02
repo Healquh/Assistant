@@ -95,6 +95,9 @@ details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut)
 .leaflet-container{font:inherit}
 .con.ausweich{border:2px dashed #b5562f}
 .con .aw{font-size:12px;font-weight:700;color:#b5562f;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.chr{display:flex;align-items:baseline;gap:10px}
+.sbbmini{background:#eb0000;color:#fff!important;font-weight:600;font-size:12px;border-radius:999px;padding:2px 9px;text-decoration:none}
+.con .sbb{display:block;text-align:center;margin-top:12px;padding:9px;border-radius:10px;background:#eb0000;color:#fff;font-weight:600;font-size:14px;text-decoration:none}
 .con .conkopf{display:flex;justify-content:space-between;align-items:baseline}.con .zeit{font-size:19px}
 .sek{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;margin-top:10px;font-size:14.5px}
 .sek .line{margin-top:1px}.sek.fuss .line{background:transparent;color:var(--ink);font-size:15px}
@@ -157,6 +160,8 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
    ====================================================================== */
 const OEV_STATION = { id: "8589580", name: "St. Gallen, Guggeien" };
 // Ausweichziel, wenn (spät abends) kein Bus in nützlicher Zeit nach Guggeien fährt: von dort zu Fuss heim
+// Ziel für den SBB-Knopf auf der Startseite (Bushaltestelle beim Bahnhof, Linie 2 hält dort)
+const OEV_STADT = { id: "8574095", name: "St. Gallen, Bahnhof" };
 const OEV_AUSWEICH = { id: "8580689", name: "Neudorf/Rorschacher Str.", fussMin: 18 };
 // Abfuhrdaten Stadt St.Gallen (Open Data). Strasse bestimmt das Abfuhrgebiet (Guggeienhof = Gebiet H).
 const ABFALL = { strasse: "Guggeienhof", arten: ["Kehricht", "Papier", "Karton"] };   // gleiche Termine wie das ganze Gebiet H
@@ -504,14 +509,20 @@ async function renderHeute(el) {
   $("subtitle").textContent = "Heute";
   if (!el.querySelector("#h-oev")) {
     el.innerHTML = `
-      <div class="card"><div class="ch"><h2>Bus ab ${esc(OEV_STATION.name.split(", ").pop())}</h2><a href="#oev" data-goto="oev">Alle →</a></div>
+      <div class="card"><div class="ch"><h2>Bus ab ${esc(OEV_STATION.name.split(", ").pop())}</h2>
+        <span class="chr"><span id="h-sbb"></span><a href="#oev" data-goto="oev">Alle →</a></span></div>
         <div id="h-oev"><p class="muted">Lade …</p></div></div>
       <div id="h-menu"><p class="muted">Lade Menüs …</p></div>
       <div id="h-news"></div>
       <div id="h-abfall"></div>`;
   }
   const oevLaden = async () => {
-    try { $("h-oev").innerHTML = abfahrtenHtml(await ladeAbfahrten(2)); }
+    try {
+      const rows = await ladeAbfahrten(2);
+      $("h-oev").innerHTML = abfahrtenHtml(rows);
+      const n = rows[0];                                    // nächstmögliche Abfahrt → in SBB Richtung Bahnhof öffnen
+      $("h-sbb").innerHTML = n ? `<a class="sbbmini" href="${esc(sbbLink(OEV_STATION, OEV_STADT, n.plan))}" target="_blank" rel="noopener">SBB ↗</a>` : "";
+    }
     catch (e) { $("h-oev").innerHTML = '<p class="err">Abfahrten nicht verfügbar. Bist du online?</p>'; }
     $("status").textContent = "↻ " + hhmm(new Date());
   };
@@ -672,7 +683,7 @@ async function ladeVerbindungen(von, ziel = OEV_STATION, ab = null, limit = 4) {
           ab: tzZeit(x.departure.departure), von: x.departure.station.name, an: tzZeit(x.arrival.arrival), bis: x.arrival.station.name,
           kante: x.departure.platform }
       : { typ: "fuss", min: Math.max(1, Math.round(((x.walk && x.walk.duration) || 0) / 60)), bis: x.arrival.station.name });
-    return { ab, an, delay, dauer: Math.round((an - ab) / 60000), umstiege: c.transfers || 0, teile,
+    return { ab, an, delay, dauer: Math.round((an - ab) / 60000), umstiege: c.transfers || 0, teile, von, ziel,
              min: Math.round((ab.getTime() + delay * 60000 - Date.now()) / 60000) };
   });
 }
@@ -708,6 +719,14 @@ async function ladeSchnellste(kandidaten) {
     if (gesehen.has(k)) return false; gesehen.add(k); return true; }).slice(0, 4);
 }
 
+// SBB-Link (Format, das sbb.ch selbst verwendet, getestet 12/2026):
+//   ?stops=Name_I<ID>~Name_I<ID>&day=JJJJ-MM-TT&time=HH_MM&moment=dep
+// Öffnet die Verbindung in SBB Mobile (falls Android den Link an die App gibt) oder auf sbb.ch.
+function sbbLink(von, ziel, ab) {
+  const halt = h => encodeURIComponent(h.name.replace(/[_~]/g, " ")).replace(/%20/g, "+") + "_I" + encodeURIComponent(h.id);
+  return `https://www.sbb.ch/de?stops=${halt(von)}~${halt(ziel)}&day=${iso(ab)}&time=${hhmm(ab).replace(":", "_")}&moment=dep`;
+}
+
 const distText = m => m == null ? "" : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
 
 function verbindungHtml(v) {
@@ -719,7 +738,8 @@ function verbindungHtml(v) {
   const fuss = v.ausweich ? `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${OEV_AUSWEICH.fussMin}′ zu Fuss → Guggeien</div></div>` : "";
   return `<div class="card con ${v.ausweich ? "ausweich" : ""}">${v.ausweich ? `<div class="aw">Alternative: bis ${esc(OEV_AUSWEICH.name)}, dann zu Fuss</div>` : ""}<div class="conkopf"><b class="zeit">${hhmm(v.ab)}${v.delay > 0 ? ` <span class="late">+${v.delay}</span>` : ""} → ${hhmm(v.an)}</b>
       <span class="muted">${v.min <= 0 ? "jetzt" : v.min + "′"}</span></div>
-    <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}${v.ausweich || v.start ? ` · zu Hause ca. ${hhmm(v.daheim)}` : ""}</div>${startFuss}${wege}${fuss}</div>`;
+    <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}${v.ausweich || v.start ? ` · zu Hause ca. ${hhmm(v.daheim)}` : ""}</div>${startFuss}${wege}${fuss}
+    <a class="sbb" href="${esc(sbbLink(v.von, v.ziel, v.ab))}" target="_blank" rel="noopener">In SBB öffnen ↗</a></div>`;
 }
 
 function oevStatus(laden) {
