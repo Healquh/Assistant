@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1f2421">
-<title>Mein Tag</title>
+<title>Assistant</title>
+<meta name="apple-mobile-web-app-title" content="Assistant">
+<meta name="application-name" content="Assistant">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
 :root{--bg:#f6f4ef;--card:#fff;--ink:#1f2421;--mut:#6b706c;--line:#e4e0d7;--acc:#1f2421;--warn:#b3261e}
 @media (prefers-color-scheme:dark){:root{--bg:#141614;--card:#1e211f;--ink:#ecebe6;--mut:#9a9e99;--line:#2e322f;--acc:#ecebe6}}
@@ -96,6 +98,7 @@ nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;
 #view-heute .abx b{font-size:13px;white-space:nowrap}#view-heute .abx .t{font-size:11.5px;color:var(--mut)}#view-heute .abx.bald .t{color:var(--c);font-weight:700}#view-heute .pill{font-size:11px;padding:2px 9px}
 #view-heute .abrow .wann{font-size:13.5px}#view-heute .abrow .wann .t{font-size:11px}
 #view-heute .day.today{box-shadow:none}
+#view-heute .dish .p,#view-heute .hit .p{display:none}   /* keine Preise auf der Startseite */
 body.heute main{padding-top:10px;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 body.heute header{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:6px}
 #view-heute .card{margin-bottom:7px}#view-heute{line-height:1.3}
