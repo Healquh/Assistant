@@ -55,6 +55,25 @@ details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut)
 .ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .ch h2{margin:0;font-size:17px}.ch a{color:var(--mut);font-size:14px;text-decoration:none;white-space:nowrap}
 #h-oev .dep:last-child{padding-bottom:2px}
+.wnow{display:flex;gap:16px;align-items:center}
+.wnow .big{display:flex;flex-direction:column;align-items:center;font-size:40px;line-height:1.1;min-width:92px}
+.wnow .big b{font-size:34px}.wnow .g{font-size:18px;font-weight:600}
+.hours{display:flex;overflow-x:auto;gap:4px;margin:8px -4px 0;padding-bottom:4px}
+.hr{display:flex;flex-direction:column;align-items:center;min-width:50px;gap:2px;font-size:14px}
+.hr .ic{font-size:20px}.hr .pp{font-size:12px;color:#2f6fb0}
+.dy{display:grid;grid-template-columns:54px 30px 1fr auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.dy:last-child{border-bottom:0}.dy .ic{font-size:20px}.dy .wd{font-weight:600}.dy .mm{white-space:nowrap}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.stats div{display:flex;flex-direction:column;background:var(--bg);border-radius:10px;padding:8px 10px}
+.stats b{font-size:17px}.stats span{color:var(--mut);font-size:12.5px}
+.wshort{display:flex;gap:12px;align-items:center;margin-top:6px}
+.wshort .ic{font-size:32px}.wshort>b{font-size:28px}
+.nlist .news{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.nlist .news:last-child{border-bottom:0}
+.news img{width:84px;height:62px;object-fit:cover;border-radius:8px;flex:none;background:var(--bg)}
+.news .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.04em}
+.news .nt{font-weight:600;margin-top:2px}.news .nl{color:var(--mut);font-size:14px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;height:22px}
 .abf{border-left:6px solid var(--c)}
 .abf .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.05em}
 .abf .gross{font-size:21px;font-weight:700;margin:2px 0}
@@ -81,6 +100,8 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
   <section class="view" id="view-heute"></section>
   <section class="view" id="view-menus"></section>
   <section class="view" id="view-oev"></section>
+  <section class="view" id="view-wetter"></section>
+  <section class="view" id="view-news"></section>
   <section class="view" id="view-abfall"></section>
 </main>
 
@@ -93,7 +114,10 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
    ====================================================================== */
 const OEV_STATION = { id: "8589580", name: "St. Gallen, Guggeien" };
 // Abfuhrdaten Stadt St.Gallen (Open Data). Strasse bestimmt das Abfuhrgebiet (Guggeienhof = Gebiet H).
-const ABFALL = { strasse: "Guggeienhof", arten: ["Kehricht", "Papier", "Karton"] };
+const ABFALL = { strasse: "Guggeienhof", arten: ["Kehricht", "Papier", "Karton"] };   // gleiche Termine wie das ganze Gebiet H
+const WETTER_ORT = { lat: 47.437, lon: 9.398, name: "St. Gallen Ost" };
+const ODS = "https://daten.stadt.sg.ch/api/explore/v2.1/catalog/datasets/";
+const odsQuery = async (ds, p) => (await (await fetch(ODS + ds + "/records?" + new URLSearchParams(p))).json()).results || [];
 const WT = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -104,6 +128,8 @@ const $ = id => document.getElementById(id);
 const ICONS = {
   heute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
   menus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1.5 3 3.5 3"/></svg>',
+  wetter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 1 1 .6-7.95A5.5 5.5 0 0 1 18.4 11 3.5 3.5 0 0 1 17.5 18z"/></svg>',
+  news: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
   abfall: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/></svg>',
   oev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21l1-3M16 21l-1-3"/><circle cx="8" cy="14.5" r=".8" fill="currentColor"/><circle cx="16" cy="14.5" r=".8" fill="currentColor"/></svg>',
 };
@@ -112,6 +138,8 @@ const MODULE = [
   { id: "heute", titel: "Heute",        tab: "Heute", render: renderHeute, verlassen: stopTimer },
   { id: "menus", titel: "Mittagsmenüs", tab: "Menüs", render: renderMenus },
   { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev,   verlassen: stopTimer },
+  { id: "wetter", titel: "Wetter",      tab: "Wetter", render: renderWetter },
+  { id: "news",   titel: "Mitteilungen", tab: "News",  render: renderNews },
   { id: "abfall", titel: "Abfuhr",      tab: "Abfall", render: renderAbfall },
 ];
 
@@ -231,7 +259,7 @@ function relTag(d) {
 const kurzDatum = d => d.toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "short" });
 
 async function renderAbfall(el) {
-  $("subtitle").textContent = ABFALL.strasse + " · Abfuhrgebiet H";
+  $("subtitle").textContent = "Guggeien · Abfuhrgebiet H";
   if (!abfallDaten) el.innerHTML = '<p class="muted">Lade Abfuhrdaten …</p>';
   let liste;
   try { liste = await ladeAbfall(); }
@@ -260,6 +288,169 @@ function abfallKachel(liste) {
     }).join("") + "</div>";
 }
 
+/* ============================ Wetter ============================ */
+const WCODE = { 0:["☀️","Sonnig"],1:["🌤️","Meist sonnig"],2:["⛅","Teils bewölkt"],3:["☁️","Bewölkt"],45:["🌫️","Nebel"],48:["🌫️","Raureifnebel"],
+  51:["🌦️","Leichter Niesel"],53:["🌦️","Niesel"],55:["🌧️","Starker Niesel"],56:["🌧️","Gefrierender Niesel"],57:["🌧️","Gefrierender Niesel"],
+  61:["🌦️","Leichter Regen"],63:["🌧️","Regen"],65:["🌧️","Starker Regen"],66:["🌧️","Gefrierender Regen"],67:["🌧️","Gefrierender Regen"],
+  71:["🌨️","Leichter Schneefall"],73:["🌨️","Schneefall"],75:["❄️","Starker Schneefall"],77:["🌨️","Schneegriesel"],
+  80:["🌦️","Regenschauer"],81:["🌧️","Regenschauer"],82:["⛈️","Heftige Schauer"],85:["🌨️","Schneeschauer"],86:["🌨️","Schneeschauer"],
+  95:["⛈️","Gewitter"],96:["⛈️","Gewitter mit Hagel"],99:["⛈️","Gewitter mit Hagel"] };
+const wc = c => WCODE[c] || ["🌡️", "–"];
+const rund = n => (n == null ? "–" : Math.round(n));
+let wetterCache = null;
+
+async function ladeVorhersage() {
+  if (wetterCache && Date.now() - wetterCache.t < 10 * 60000) return wetterCache.d;
+  const p = new URLSearchParams({ latitude: WETTER_ORT.lat, longitude: WETTER_ORT.lon, timezone: "Europe/Zurich", forecast_days: 6,
+    current: "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation,is_day",
+    hourly: "temperature_2m,precipitation_probability,weather_code",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset" });
+  const d = await (await fetch("https://api.open-meteo.com/v1/forecast?" + p)).json();
+  wetterCache = { t: Date.now(), d };
+  return d;
+}
+
+async function ladeRegenStadt() {
+  const vor1h = new Date(Date.now() - 3600000).toISOString();
+  const [jetzt, zuletzt] = await Promise.all([
+    odsQuery("regenmessung-stadt-st-gallen", { select: "name,sum(data_r2_value) as n,max(measured_at_new) as bis",
+      where: `measured_at_new>="${vor1h}" and data_r2_value is not null`, group_by: "name" }),
+    odsQuery("regenmessung-stadt-st-gallen", { select: "name,max(measured_at_new) as zuletzt",
+      where: "data_r2_value>0", group_by: "name" })]);
+  return jetzt.map(s => ({ name: s.name.split("|")[0].trim(), regnet: s.n > 0, bis: new Date(s.bis),
+    zuletzt: (zuletzt.find(z => z.name === s.name) || {}).zuletzt }));
+}
+
+async function ladeStationGestern() {
+  const ds = "wetterdaten-stadt-st-gallen-10min-werte";
+  const [l] = await odsQuery(ds, { select: "max(reference_timestamp) as last" });
+  if (!l || !l.last) return null;
+  const bis = new Date(l.last), von = new Date(bis.getTime() - 24 * 3600000);
+  const [a] = await odsQuery(ds, { select: "min(tre200s0) as tmin,max(tre200s0) as tmax,sum(rre150z0) as regen,sum(sre000z0) as sonne,max(fu3010z0) as wind",
+    where: `reference_timestamp>"${von.toISOString()}" and reference_timestamp<="${bis.toISOString()}"` });
+  return { ...a, bis };
+}
+
+const seitText = iso => {
+  if (!iso) return "länger nicht";
+  const h = (Date.now() - new Date(iso)) / 3600000;
+  return h < 1 ? "vor " + Math.max(1, Math.round(h * 60)) + " Min." : h < 48 ? "vor " + Math.round(h) + " Std." : "vor " + Math.round(h / 24) + " Tagen";
+};
+
+async function renderWetter(el) {
+  $("subtitle").textContent = WETTER_ORT.name;
+  if (!wetterCache) el.innerHTML = '<p class="muted">Lade Wetter …</p>';
+  let v;
+  try { v = await ladeVorhersage(); }
+  catch (e) { el.innerHTML = '<p class="err">Wetter konnte nicht geladen werden. Bist du online?</p>'; return; }
+  const c = v.current, [ic, txt] = wc(c.weather_code);
+  const jetztIdx = v.hourly.time.findIndex(t => new Date(t) >= new Date(Date.now() - 3600000));
+  const std = v.hourly.time.slice(jetztIdx, jetztIdx + 12).map((t, i) => {
+    const k = jetztIdx + i;
+    return `<div class="hr"><span class="muted">${t.slice(11, 13)}h</span><span class="ic">${wc(v.hourly.weather_code[k])[0]}</span>
+      <b>${rund(v.hourly.temperature_2m[k])}°</b><span class="pp">${v.hourly.precipitation_probability[k] ?? 0}%</span></div>`;
+  }).join("");
+  const tage = v.daily.time.map((t, i) => {
+    const d = parseISO(t);
+    return `<div class="dy"><span class="wd">${i === 0 ? "Heute" : d.toLocaleDateString("de-CH", { weekday: "short" })}</span>
+      <span class="ic">${wc(v.daily.weather_code[i])[0]}</span>
+      <span class="muted">${v.daily.precipitation_probability_max[i] ?? 0}% · ${(v.daily.precipitation_sum[i] ?? 0).toFixed(1)} mm</span>
+      <span class="mm"><span class="muted">${rund(v.daily.temperature_2m_min[i])}°</span> <b>${rund(v.daily.temperature_2m_max[i])}°</b></span></div>`;
+  }).join("");
+  el.innerHTML = `
+    <div class="card wnow"><div class="big">${ic}<b>${rund(c.temperature_2m)}°</b></div>
+      <div><div class="g">${txt}</div><div class="muted">gefühlt ${rund(c.apparent_temperature)}° · Wind ${rund(c.wind_speed_10m)} km/h</div>
+      <div class="muted">Heute ${rund(v.daily.temperature_2m_min[0])}° / ${rund(v.daily.temperature_2m_max[0])}° · Regen ${v.daily.precipitation_probability_max[0] ?? 0}%</div>
+      <div class="muted">☀ ${v.daily.sunrise[0].slice(11)} – ${v.daily.sunset[0].slice(11)}</div></div></div>
+    <div class="card"><div class="ch"><h2>Nächste Stunden</h2><span class="muted">Regenrisiko</span></div><div class="hours">${std}</div></div>
+    <div class="card"><div class="ch"><h2>Nächste Tage</h2></div>${tage}</div>
+    <div class="card" id="w-regen"><div class="ch"><h2>Regenmessung Stadt</h2><span class="muted">live</span></div><p class="muted">Lade …</p></div>
+    <div class="card" id="w-station"><div class="ch"><h2>Wetterstation St. Gallen</h2></div><p class="muted">Lade …</p></div>
+    <p class="muted" style="margin:4px 4px 0">Vorhersage: Open-Meteo · Messwerte: Open Data Stadt St.Gallen / MeteoSchweiz</p>`;
+  ladeRegenStadt().then(st => {
+    $("w-regen").innerHTML = `<div class="ch"><h2>Regenmessung Stadt</h2><span class="muted">Stand ${st[0] ? hhmm(st[0].bis) : "–"}</span></div>` +
+      st.map(s => `<div class="abrow ${s.regnet ? "bald" : ""}" style="--c:#2f6fb0"><span class="dot"></span><b>${esc(s.name)}</b>
+        <span class="wann">${s.regnet ? "es regnet" : "trocken"}<span class="t">letzter Regen ${seitText(s.zuletzt)}</span></span></div>`).join("");
+  }).catch(() => { $("w-regen").innerHTML = '<p class="err">Regenmessung nicht verfügbar.</p>'; });
+  ladeStationGestern().then(a => {
+    if (!a) throw 0;
+    $("w-station").innerHTML = `<div class="ch"><h2>Wetterstation St. Gallen</h2><span class="muted">24 Std. bis ${a.bis.toLocaleString("de-CH", { weekday: "short", hour: "2-digit", minute: "2-digit" })}</span></div>
+      <div class="stats"><div><b>${rund(a.tmin)}° / ${rund(a.tmax)}°</b><span>Tief / Hoch</span></div>
+      <div><b>${(a.regen ?? 0).toFixed(1)} mm</b><span>Niederschlag</span></div>
+      <div><b>${((a.sonne ?? 0) / 60).toFixed(1)} h</b><span>Sonne</span></div>
+      <div><b>${rund(a.wind)} km/h</b><span>max. Wind</span></div></div>
+      <p class="muted" style="margin:8px 0 0">Die Stadt veröffentlicht diese Messwerte einmal täglich.</p>`;
+  }).catch(() => { $("w-station").innerHTML = '<p class="err">Messwerte der Wetterstation nicht verfügbar.</p>'; });
+}
+
+function wetterKachel(v, regen) {
+  const c = v.current, [ic, txt] = wc(c.weather_code);
+  const nass = regen && regen.filter(s => s.regnet).map(s => s.name);
+  return `<div class="card"><div class="ch"><h2>Wetter</h2><a href="#wetter" data-goto="wetter">Mehr →</a></div>
+    <div class="wshort"><span class="ic">${ic}</span><b>${rund(c.temperature_2m)}°</b>
+      <div><div>${txt}</div><div class="muted">Heute ${rund(v.daily.temperature_2m_min[0])}° / ${rund(v.daily.temperature_2m_max[0])}° · Regen ${v.daily.precipitation_probability_max[0] ?? 0}%</div>
+      ${regen ? `<div class="muted">Stadt: ${nass.length ? "Regen in " + esc(nass.join(", ")) : "überall trocken"}</div>` : ""}</div></div></div>`;
+}
+
+/* ============================ News ============================ */
+const NEWS = [
+  { id: "stadt",   name: "Stadtverwaltung", ds: "newsfeed-stadtverwaltung-stgallen", farbe: "#2f7d5b" },
+  { id: "polizei", name: "Stadtpolizei",    ds: "newsfeed-stadtpolizei-stgallen-medienmitteilungen", farbe: "#2f4fa0" },
+];
+let newsCache = null, newsFilter = "stadt";
+
+function htmlZuText(html) {           // Inhalt nur als Text übernehmen (kein fremdes HTML in der App)
+  const doc = new DOMParser().parseFromString(html || "", "text/html");
+  const lead = (doc.querySelector("strong") || {}).textContent || "";
+  return lead.replace(/​/g, "").replace(/\s+/g, " ").trim();
+}
+
+async function ladeNews() {
+  if (newsCache && Date.now() - newsCache.t < 15 * 60000) return newsCache.d;
+  const d = {};
+  await Promise.all(NEWS.map(async n => {
+    d[n.id] = (await odsQuery(n.ds, { select: "title,link,published,description,bild", order_by: "published desc", limit: 20 }))
+      .map(r => ({ quelle: n, titel: (r.title || "").replace(/​/g, "").trim(), link: r.link, zeit: new Date(r.published),
+                   lead: htmlZuText(r.description), bild: r.bild && r.bild.url ? r.bild.url : "" }));
+  }));
+  newsCache = { t: Date.now(), d };
+  return d;
+}
+
+const newsDatum = d => {
+  const h = new Date(); h.setHours(0,0,0,0);
+  const t = new Date(d); t.setHours(0,0,0,0);
+  const n = Math.round((h - t) / 86400000);
+  return n === 0 ? "heute, " + hhmm(d) : n === 1 ? "gestern, " + hhmm(d) : d.toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "short" });
+};
+const sichereUrl = u => (/^https:\/\//.test(u || "") ? u : "#");
+
+function newsItem(x, mitBild) {
+  return `<a class="news" href="${esc(sichereUrl(x.link))}" target="_blank" rel="noopener" style="--c:${x.quelle.farbe}">
+    ${mitBild && x.bild ? `<img loading="lazy" src="${esc(sichereUrl(x.bild))}" alt="">` : ""}
+    <div><div class="n">${esc(x.quelle.name)} · ${newsDatum(x.zeit)}</div><div class="nt">${esc(x.titel)}</div>
+    ${mitBild && x.lead ? `<div class="nl">${esc(x.lead)}</div>` : ""}</div></a>`;
+}
+
+async function renderNews(el) {
+  if (!newsCache) el.innerHTML = '<p class="muted">Lade Mitteilungen …</p>';
+  let d;
+  try { d = await ladeNews(); }
+  catch (e) { el.innerHTML = '<p class="err">Mitteilungen konnten nicht geladen werden. Bist du online?</p>'; return; }
+  const n = NEWS.find(x => x.id === newsFilter);
+  $("subtitle").textContent = "Medienmitteilungen · " + n.name;
+  el.innerHTML = '<div class="chips">' + NEWS.map(x => `<button class="chip ${x.id === newsFilter ? "on" : ""}" data-n="${x.id}">${esc(x.name)}</button>`).join("") + "</div>" +
+    '<div class="card nlist">' + (d[n.id].map(x => newsItem(x, true)).join("") || '<p class="muted">Keine Mitteilungen.</p>') + "</div>" +
+    '<p class="muted" style="margin:4px 4px 0">Quelle: Open Data Stadt St.Gallen · Tippen öffnet die Mitteilung</p>';
+  el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { newsFilter = b.dataset.n; renderNews(el); scrollTo(0, 0); });
+}
+
+function newsKachel(d) {
+  const alle = Object.values(d).flat().sort((a, b) => b.zeit - a.zeit).slice(0, 2);
+  return `<div class="card"><div class="ch"><h2>Neuigkeiten</h2><a href="#news" data-goto="news">Alle →</a></div>
+    <div class="nlist">${alle.map(x => newsItem(x, false)).join("")}</div></div>`;
+}
+
 /* ============================ Heute ============================ */
 async function renderHeute(el) {
   const heute = new Date();
@@ -269,7 +460,9 @@ async function renderHeute(el) {
     el.innerHTML = `
       <div class="card"><div class="ch"><h2>Nächste Busse</h2><a href="#oev" data-goto="oev">Alle →</a></div>
         <div class="muted">${esc(OEV_STATION.name)}</div><div id="h-oev"><p class="muted">Lade …</p></div></div>
+      <div id="h-wetter"></div>
       <div id="h-menu"><p class="muted">Lade Menüs …</p></div>
+      <div id="h-news"></div>
       <div id="h-abfall"></div>`;
   }
   const oevLaden = async () => {
@@ -282,6 +475,9 @@ async function renderHeute(el) {
   timer = setInterval(oevLaden, 30000);
 
   ladeAbfall().then(l => { $("h-abfall").innerHTML = abfallKachel(l); }).catch(() => {});
+  Promise.all([ladeVorhersage(), ladeRegenStadt().catch(() => null)])
+    .then(([v, r]) => { $("h-wetter").innerHTML = wetterKachel(v, r); }).catch(() => {});
+  ladeNews().then(d => { $("h-news").innerHTML = newsKachel(d); }).catch(() => {});
   try {
     const daten = await ladeMenus();
     const { wochen } = aktuelleWoche(daten);
