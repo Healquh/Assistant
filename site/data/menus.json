@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-02T14:33+01:00",
+ "aktualisiert": "2026-12-02T14:39+01:00",
  "wochen": [
   {
    "montag": "2026-11-30",
@@ -152,34 +152,15 @@
     },
     {
      "id": "gemsli",
-     "name": "Gemsli Teufen",
-     "farbe": "#b5562f",
-     "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
-     "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
-     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2026/11/Bildschirmfoto-2026-11-29-um-15.56.16.png",
+     "name": "Gemsli",
+     "farbe": "#777",
+     "link": "",
+     "info": "",
+     "bild": "",
      "dokument": "",
-     "eintraege": [
-      {
-       "datum": "2026-11-30",
-       "gericht": "Siedwurst, Älplermaccaroni, Apfelmus",
-       "preis": "CHF 14.50",
-       "rubrik": "Mittagsmenü"
-      },
-      {
-       "datum": "2026-12-03",
-       "gericht": "Hackbraten, Kartoffelstock, Gemüse",
-       "preis": "CHF 14.50",
-       "rubrik": "Mittagsmenü"
-      },
-      {
-       "datum": "2026-12-04",
-       "gericht": "Mix-Spiessli, Pommes Frites, Gemüse, Kräuterbutter",
-       "preis": "CHF 14.50",
-       "rubrik": "Mittagsmenü"
-      }
-     ],
+     "eintraege": [],
      "woche": [],
-     "fehler": ""
+     "fehler": "Fehler beim Laden: HTTPSConnectionPool(host='gemsli-teufen.ch', port=443): Read timed out. (read timeout=30)"
     }
    ]
   },
@@ -204,11 +185,11 @@
      "farbe": "#b5562f",
      "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
      "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
-     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2026/11/Bildschirmfoto-2026-11-29-um-15.56.16.png",
+     "bild": "",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": ""
+     "fehler": "Kein Menübild auf der Seite gefunden."
     }
    ]
   }
