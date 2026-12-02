@@ -15,7 +15,7 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 18px 10px;border-bottom:1px solid var(--line)}
 header h1{margin:0;font-size:22px;letter-spacing:-.01em}
-header .sub{color:var(--mut);font-size:13px;margin-top:2px;display:flex;justify-content:space-between;gap:10px}
+header .sub{color:var(--mut);font-size:13px;margin-top:2px;display:flex;justify-content:space-between;align-items:center;gap:10px;height:28px}
 main{padding:14px 14px calc(90px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
 .view{display:none}.view.on{display:block}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -55,10 +55,20 @@ details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut)
 .ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .ch h2{margin:0;font-size:17px}.ch a{color:var(--mut);font-size:14px;text-decoration:none;white-space:nowrap}
 #h-oev .dep:last-child{padding-bottom:2px}
+.abf{border-left:6px solid var(--c)}
+.abf .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.05em}
+.abf .gross{font-size:21px;font-weight:700;margin:2px 0}
+.abf.bald,.abrow.bald{background:color-mix(in srgb,var(--c) 10%,var(--card))}
+.weitere{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.weitere span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}
+.abrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);border-radius:8px}
+.abrow:last-child{border-bottom:0}
+.abrow .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.abrow .wann{text-align:right;font-weight:600}.abrow .wann .t{display:block;font-weight:400;color:var(--mut);font-size:12.5px}
 .late{color:var(--warn);font-weight:600}
 .muted{color:var(--mut);font-size:13px}
 .err{color:var(--warn)}
-button.reload{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px}
+button.reload{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:3px 11px;font:inherit;font-size:13px;line-height:20px}
 </style>
 </head>
 <body>
@@ -71,6 +81,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
   <section class="view" id="view-heute"></section>
   <section class="view" id="view-menus"></section>
   <section class="view" id="view-oev"></section>
+  <section class="view" id="view-abfall"></section>
 </main>
 
 <nav class="tabs" id="tabs"></nav>
@@ -81,6 +92,8 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
    Neue Module (z. B. Licht/Hausautomation) einfach hier ergänzen.
    ====================================================================== */
 const OEV_STATION = { id: "8589580", name: "St. Gallen, Guggeien" };
+// Abfuhrdaten Stadt St.Gallen (Open Data). Strasse bestimmt das Abfuhrgebiet (Guggeienhof = Gebiet H).
+const ABFALL = { strasse: "Guggeienhof", arten: ["Kehricht", "Papier", "Karton"] };
 const WT = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -91,6 +104,7 @@ const $ = id => document.getElementById(id);
 const ICONS = {
   heute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
   menus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1.5 3 3.5 3"/></svg>',
+  abfall: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/></svg>',
   oev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21l1-3M16 21l-1-3"/><circle cx="8" cy="14.5" r=".8" fill="currentColor"/><circle cx="16" cy="14.5" r=".8" fill="currentColor"/></svg>',
 };
 
@@ -98,16 +112,19 @@ const MODULE = [
   { id: "heute", titel: "Heute",        tab: "Heute", render: renderHeute, verlassen: stopTimer },
   { id: "menus", titel: "Mittagsmenüs", tab: "Menüs", render: renderMenus },
   { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev,   verlassen: stopTimer },
+  { id: "abfall", titel: "Abfuhr",      tab: "Abfall", render: renderAbfall },
 ];
 
 let aktiv = null;
 function zeige(id) {
   const m = MODULE.find(x => x.id === id) || MODULE[0];
   if (aktiv && aktiv.verlassen) aktiv.verlassen();
-  aktiv = m;
+  const vorher = aktiv; aktiv = m;
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + m.id));
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.id === m.id));
-  $("title").textContent = m.titel; $("subtitle").textContent = ""; $("status").innerHTML = "";
+  const gleich = vorher === m;
+  $("title").textContent = m.titel;
+  if (!gleich) { $("subtitle").textContent = ""; $("status").innerHTML = ""; }
   history.replaceState(null, "", "#" + m.id);
   scrollTo(0, 0);
   m.render($("view-" + m.id));
@@ -151,7 +168,7 @@ function abfahrtenHtml(rows) {
     <div class="dep"><span class="line">${esc(x.linie)}</span>
       <div><div class="dest">${esc(x.ziel)}</div>${x.gleis ? `<div class="muted">Kante ${esc(x.gleis)}</div>` : ""}</div>
       <div class="when"><b>${hhmm(x.plan)}</b>${x.delay > 0 ? ` <span class="late">+${x.delay}</span>` : ""}
-        <span class="t">${x.min <= 0 ? "jetzt" : "in " + x.min + " Min."}</span></div>
+        <span class="t">${x.min <= 0 ? "jetzt" : x.min + "′"}</span></div>
     </div>`).join("");
 }
 
@@ -181,15 +198,79 @@ function tagInhalt(woche, di) {
   return inhalt;
 }
 
+/* ============================ Abfall ============================ */
+const ABFALL_FARBE = { Kehricht: "#5f5e5a", Papier: "#2f6fb0", Karton: "#a0702a" };
+let abfallDaten = null;
+
+async function ladeAbfall() {
+  if (abfallDaten && Date.now() - abfallDaten.zeit < 3600000) return abfallDaten.liste;
+  const ab = new Date(); ab.setHours(0, 0, 0, 0);
+  const where = `strasse="${ABFALL.strasse}" and zeit>="${ab.toISOString()}" and sammlung in (${ABFALL.arten.map(a => `"${a}"`).join(",")})`;
+  const url = "https://daten.stadt.sg.ch/api/explore/v2.1/catalog/datasets/abfuhrdaten-stadt-stgallen/records?" +
+              new URLSearchParams({ select: "sammlung,zeit,titel", where, order_by: "zeit", limit: 100 });
+  try {
+    const j = await (await fetch(url)).json();
+    // "zeit" = Abholzeitpunkt (z. B. 07:00); "datum" im Datensatz ist um einen Tag verschoben
+    const liste = (j.results || []).map(r => ({ art: r.sammlung, tag: new Date(r.zeit), titel: r.titel }));
+    abfallDaten = { zeit: Date.now(), liste };
+    try { localStorage.setItem("abfall", JSON.stringify(liste)); } catch (e) {}
+    return liste;
+  } catch (e) {
+    const alt = JSON.parse(localStorage.getItem("abfall") || "null");   // offline: letzte bekannte Daten
+    if (alt) return alt.map(x => ({ ...x, tag: new Date(x.tag) })).filter(x => x.tag >= ab);
+    throw e;
+  }
+}
+
+function relTag(d) {
+  const h = new Date(); h.setHours(0,0,0,0);
+  const t = new Date(d); t.setHours(0,0,0,0);
+  const n = Math.round((t - h) / 86400000);
+  return n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`;
+}
+const kurzDatum = d => d.toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "short" });
+
+async function renderAbfall(el) {
+  $("subtitle").textContent = ABFALL.strasse + " · Abfuhrgebiet H";
+  if (!abfallDaten) el.innerHTML = '<p class="muted">Lade Abfuhrdaten …</p>';
+  let liste;
+  try { liste = await ladeAbfall(); }
+  catch (e) { el.innerHTML = '<p class="err">Abfuhrdaten konnten nicht geladen werden. Bist du online?</p>'; return; }
+  el.innerHTML = ABFALL.arten.map(art => {
+    const t = liste.filter(x => x.art === art);
+    if (!t.length) return `<div class="card abf" style="--c:${ABFALL_FARBE[art]}"><div class="n">${art}</div><div class="none">Keine Termine gefunden.</div></div>`;
+    const [n, ...rest] = t;
+    const bald = /heute|morgen/.test(relTag(n.tag));
+    return `<div class="card abf ${bald ? "bald" : ""}" style="--c:${ABFALL_FARBE[art]}">
+      <div class="n">${art}</div>
+      <div class="gross">${n.tag.toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" })}</div>
+      <div class="muted">${relTag(n.tag)} · ab 07:00 bereitstellen</div>
+      <div class="weitere">${rest.slice(0, 5).map(x => `<span>${kurzDatum(x.tag)}</span>`).join("")}</div></div>`;
+  }).join("") + `<p class="muted" style="margin:4px 4px 0">Quelle: Open Data Stadt St.Gallen</p>`;
+}
+
+function abfallKachel(liste) {
+  return `<div class="card"><div class="ch"><h2>Nächste Abfuhr</h2><a href="#abfall" data-goto="abfall">Alle →</a></div>` +
+    ABFALL.arten.map(art => {
+      const n = liste.find(x => x.art === art);
+      if (!n) return "";
+      const r = relTag(n.tag), bald = r === "heute" || r === "morgen";
+      return `<div class="abrow ${bald ? "bald" : ""}" style="--c:${ABFALL_FARBE[art]}"><span class="dot"></span><b>${art}</b>
+        <span class="wann">${kurzDatum(n.tag)}<span class="t">${r}</span></span></div>`;
+    }).join("") + "</div>";
+}
+
 /* ============================ Heute ============================ */
 async function renderHeute(el) {
   const heute = new Date();
-  $("subtitle").textContent = heute.toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" });
+  $("title").textContent = heute.toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" });
+  $("subtitle").textContent = "Heute";
   if (!el.querySelector("#h-oev")) {
     el.innerHTML = `
       <div class="card"><div class="ch"><h2>Nächste Busse</h2><a href="#oev" data-goto="oev">Alle →</a></div>
         <div class="muted">${esc(OEV_STATION.name)}</div><div id="h-oev"><p class="muted">Lade …</p></div></div>
-      <div id="h-menu"><p class="muted">Lade Menüs …</p></div>`;
+      <div id="h-menu"><p class="muted">Lade Menüs …</p></div>
+      <div id="h-abfall"></div>`;
   }
   const oevLaden = async () => {
     try { $("h-oev").innerHTML = abfahrtenHtml(await ladeAbfahrten(4)); }
@@ -200,6 +281,7 @@ async function renderHeute(el) {
   oevLaden();
   timer = setInterval(oevLaden, 30000);
 
+  ladeAbfall().then(l => { $("h-abfall").innerHTML = abfallKachel(l); }).catch(() => {});
   try {
     const daten = await ladeMenus();
     const { wochen } = aktuelleWoche(daten);
@@ -266,7 +348,7 @@ async function renderMenus(el) {
   el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wochenIndex = +b.dataset.w; renderMenus(el); });
   masse();
   const t = el.querySelector(".day.today");
-  if (t) setTimeout(() => t.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+  if (t) t.scrollIntoView({ block: "start", behavior: "instant" });
 }
 
 function masse() {

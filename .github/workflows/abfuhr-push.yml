@@ -1,0 +1,26 @@
+name: Abfuhr-Erinnerung (Push am Vorabend)
+
+on:
+  schedule:
+    - cron: "53 16 * * *"     # täglich 17:53 (Winter) bzw. 18:53 (Sommer) Schweizer Zeit
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Testmeldung senden (auch wenn morgen keine Abfuhr ist)"
+        type: boolean
+        default: true
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Morgen Abfuhr? → Push senden
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          ABFALL_STRASSE: ${{ vars.ABFALL_STRASSE }}
+          TEST: ${{ github.event_name == 'workflow_dispatch' && inputs.test && '1' || '0' }}
+        run: python scraper/abfuhr_push.py
