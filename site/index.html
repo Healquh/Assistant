@@ -91,6 +91,8 @@ nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;
 .hst{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-weight:600;color:var(--ink);
   background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;text-align:left}
 .hst .nr{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;margin-right:10px}
+.hst.schnell{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hst.schnell .muted{color:var(--bg);opacity:.75}
+.card.info{background:color-mix(in srgb,#e0a458 18%,var(--card));border-color:#e0a458;font-size:14.5px}
 .karte{height:220px;border-radius:12px;margin-top:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
 .hstpin{background:#1f2421;color:#fff;border:2px solid #fff;border-radius:50%;font:700 12px/22px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .leaflet-container{font:inherit}
@@ -627,7 +629,7 @@ function standort() {
   });
 }
 
-async function haltestellenInDerNaehe(anzahl) {
+async function haltestellenInDerNaehe(anzahl = 10) {
   const c = await standort();
   const j = await (await fetch(`https://transport.opendata.ch/v1/locations?x=${c.latitude}&y=${c.longitude}&type=station`)).json();
   const liste = (j.stations || []).filter(s => s.id && s.name).slice(0, anzahl)
@@ -667,8 +669,9 @@ async function zeigeKarte(el, liste, beiWahl) {
   if (punkte.length) karte.fitBounds(punkte, { padding: [28, 28], maxZoom: 17 });
 }
 
-async function ladeVerbindungen(von, ziel = OEV_STATION) {
-  const p = new URLSearchParams({ from: von.id, to: ziel.id, limit: 4 });
+async function ladeVerbindungen(von, ziel = OEV_STATION, ab = null, limit = 4) {
+  const p = new URLSearchParams({ from: von.id, to: ziel.id, limit });
+  if (ab) { p.set("date", iso(ab)); p.set("time", hhmm(ab)); }
   const j = await (await fetch("https://transport.opendata.ch/v1/connections?" + p)).json();
   return (j.connections || []).map(c => {
     const ab = tzZeit(c.from.departure), an = tzZeit(c.to.arrival);
@@ -684,8 +687,8 @@ async function ladeVerbindungen(von, ziel = OEV_STATION) {
 }
 
 // Direkt nach Guggeien oder – wenn deutlich früher/sonst nichts fährt – bis Neudorf und zu Fuss weiter
-async function ladeHeimweg(von) {
-  const [g, n] = await Promise.all([ladeVerbindungen(von), ladeVerbindungen(von, OEV_AUSWEICH).catch(() => [])]);
+async function ladeHeimweg(von, ab = null, limit = 4) {
+  const [g, n] = await Promise.all([ladeVerbindungen(von, OEV_STATION, ab, limit), ladeVerbindungen(von, OEV_AUSWEICH, ab, limit).catch(() => [])]);
   g.forEach(v => { v.daheim = v.an; });
   n.forEach(v => { v.daheim = new Date(v.an.getTime() + OEV_AUSWEICH.fussMin * 60000); v.ausweich = true; });
   const ersteG = g.length ? Math.min(...g.map(v => v.daheim)) : Infinity;
@@ -695,6 +698,25 @@ async function ladeHeimweg(von) {
   return [...g, ...alt].sort((a, b) => a.daheim - b.daheim);
 }
 
+// Fussweg zur Haltestelle grob schätzen: Luftlinie × 1.3, 75 m pro Minute, plus 1 Min. Reserve
+const fussZu = m => Math.ceil(((m || 0) * 1.3) / 75) + 1;
+
+// Schnellste Route: von allen Haltestellen im Umkreis (max. 8, bis 1.5 km) die früheste Ankunft zu Hause
+async function ladeSchnellste(kandidaten) {
+  const nah = kandidaten.filter(h => (h.distanz || 0) <= 1500).slice(0, 8);
+  const res = await Promise.all(nah.map(async h => {
+    const fuss = fussZu(h.distanz);
+    const ab = new Date(Date.now() + fuss * 60000);
+    const v = await ladeHeimweg(h, ab, 2).catch(() => []);
+    return v.filter(x => x.ab.getTime() + x.delay * 60000 >= ab.getTime() - 30000)
+            .map(x => Object.assign(x, { start: h, fussStart: fuss }));
+  }));
+  const alle = res.flat().sort((a, b) => (a.daheim - b.daheim) || (a.fussStart - b.fussStart));
+  const gesehen = new Set();          // gleiche Fahrt nur einmal (beste Einstiegshaltestelle)
+  return alle.filter(v => { const k = v.teile.filter(t => t.typ === "fahrt").map(t => t.linie + hhmm(t.an)).join("|");
+    if (gesehen.has(k)) return false; gesehen.add(k); return true; }).slice(0, 4);
+}
+
 const distText = m => m == null ? "" : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
 
 function verbindungHtml(v) {
@@ -702,10 +724,11 @@ function verbindungHtml(v) {
     ? `<div class="sek"><span class="line">${esc(t.linie)}</span><div><b>${hhmm(t.ab)}</b> ${esc(t.von)}${t.kante ? ` <span class="muted">Kante ${esc(t.kante)}</span>` : ""}
        <div class="muted">→ ${hhmm(t.an)} ${esc(t.bis)} · Richtung ${esc(t.richtung)}</div></div></div>`
     : `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${t.min}′ zu Fuss → ${esc(t.bis)}</div></div>`).join("");
+  const startFuss = v.start ? `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${v.fussStart}′ zu Fuss zur Haltestelle <b>${esc(v.start.name)}</b> (${distText(v.start.distanz)})</div></div>` : "";
   const fuss = v.ausweich ? `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${OEV_AUSWEICH.fussMin}′ zu Fuss → Guggeien</div></div>` : "";
   return `<div class="card con ${v.ausweich ? "ausweich" : ""}">${v.ausweich ? `<div class="aw">Alternative: bis ${esc(OEV_AUSWEICH.name)}, dann zu Fuss</div>` : ""}<div class="conkopf"><b class="zeit">${hhmm(v.ab)}${v.delay > 0 ? ` <span class="late">+${v.delay}</span>` : ""} → ${hhmm(v.an)}</b>
       <span class="muted">${v.min <= 0 ? "jetzt" : v.min + "′"}</span></div>
-    <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}${v.ausweich ? ` · zu Hause ca. ${hhmm(v.daheim)}` : ""}</div>${wege}${fuss}</div>`;
+    <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}${v.ausweich || v.start ? ` · zu Hause ca. ${hhmm(v.daheim)}` : ""}</div>${startFuss}${wege}${fuss}</div>`;
 }
 
 function oevStatus(laden) {
@@ -734,9 +757,11 @@ async function renderOev(el) {
     el.innerHTML = knoepfe + '<div class="card"><p class="muted">Suche Haltestellen in deiner Nähe …</p></div>';
     binde();
     try {
-      const liste = await haltestellenInDerNaehe(4);
-      if (!liste.length) throw new Error("Keine Haltestellen in der Nähe gefunden.");
+      const alle = await haltestellenInDerNaehe();
+      if (!alle.length) throw new Error("Keine Haltestellen in der Nähe gefunden.");
+      const liste = alle.slice(0, art === "heim" ? 3 : 4); liste.ich = alle.ich;
       el.innerHTML = knoepfe + `<div class="card"><div class="ch"><h2>${art === "heim" ? "Abfahrt nach Guggeien von …" : "Haltestellen in der Nähe"}</h2></div>` +
+        (art === "heim" ? `<button class="hst schnell" id="btnSchnell"><span>⚡ Schnellste Route</span><span class="muted">alle in der Nähe</span></button>` : "") +
         liste.map((h, i) => `<button class="hst" data-i="${i}"><span><span class="nr">${i + 1}</span>${esc(h.name)}</span><span class="muted">${distText(h.distanz)}</span></button>`).join("") +
         '<div class="karte" id="hstKarte"></div></div>';
       binde();
@@ -745,7 +770,8 @@ async function renderOev(el) {
         if (art === "heim") { oev.modus = "heim"; oev.von = h; } else { oev.modus = "tafel"; oev.station = h; }
         renderOev(el);
       };
-      el.querySelectorAll(".hst").forEach(b => b.onclick = () => nimm(+b.dataset.i));
+      el.querySelectorAll(".hst[data-i]").forEach(b => b.onclick = () => nimm(+b.dataset.i));
+      if (art === "heim") $("btnSchnell").onclick = () => { oev.modus = "schnell"; oev.kandidaten = alle; renderOev(el); };
       zeigeKarte($("hstKarte"), liste, nimm);
     } catch (e) {
       el.innerHTML = knoepfe + `<div class="card"><p class="err">${esc(e.message)}</p></div>`;
@@ -753,6 +779,23 @@ async function renderOev(el) {
     }
   };
 
+  if (oev.modus === "schnell") {
+    $("subtitle").textContent = "Schnellste Route nach Guggeien";
+    const laden = async () => {
+      try {
+        const v = await ladeSchnellste(oev.kandidaten);
+        el.innerHTML = knoepfe + (v.length
+          ? `<div class="card info"><b>Am schnellsten:</b> zu Fuss zur Haltestelle <b>${esc(v[0].start.name)}</b> (${v[0].fussStart}′) – zu Hause ca. <b>${hhmm(v[0].daheim)}</b></div>` +
+            v.map((x, i) => verbindungHtml(x)).join("")
+          : '<div class="card"><p class="muted">Keine Verbindung in nächster Zeit gefunden.</p></div>');
+      } catch (e) { el.innerHTML = knoepfe + '<div class="card"><p class="err">Verbindungen konnten nicht geladen werden.</p></div>'; }
+      binde(); oevStatus();
+    };
+    el.innerHTML = knoepfe + '<div class="card"><p class="muted">Vergleiche Verbindungen ab allen Haltestellen in der Nähe …</p></div>'; binde();
+    await laden();
+    timer = setInterval(laden, 120000);
+    return;
+  }
   if (oev.modus === "heim") {
     $("subtitle").textContent = `${oev.von.name} → Guggeien`;
     const laden = async () => {
