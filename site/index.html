@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f2421">
+<title>Mein Tag</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1f2421;--mut:#6b706c;--line:#e4e0d7;--acc:#1f2421;--warn:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#141614;--card:#1e211f;--ink:#ecebe6;--mut:#9a9e99;--line:#2e322f;--acc:#ecebe6}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 18px 10px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:22px;letter-spacing:-.01em}
+header .sub{color:var(--mut);font-size:13px;margin-top:2px;display:flex;justify-content:space-between;gap:10px}
+main{padding:14px 14px calc(90px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;border:0;background:none;color:var(--mut);font:inherit;font-size:12px;padding:9px 0 10px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button.on{color:var(--ink);font-weight:600}
+.chips{display:flex;gap:8px;margin:2px 0 12px;overflow-x:auto}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.day.today{border:2px solid var(--acc);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.day.past{opacity:.5}
+.day h2{font-size:17px;margin:0;display:flex;justify-content:space-between;align-items:center}
+.day h2 small{font-weight:500;color:var(--mut);font-size:14px}
+.badge{font-size:11px;background:var(--acc);color:var(--bg);border-radius:999px;padding:2px 8px;margin-left:8px;vertical-align:2px}
+.src{margin-top:12px;padding-left:11px;border-left:3px solid var(--c)}
+.src .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.05em}
+.dish{margin:5px 0}.dish .p{color:var(--mut);font-size:13.5px;white-space:nowrap}
+.none{color:var(--mut);font-style:italic;font-size:14px;margin-top:10px}
+.hit{border-left:6px solid var(--c)}
+.hit .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.05em;display:flex;justify-content:space-between}
+.hit .n span{color:var(--mut);font-weight:500;text-transform:none;letter-spacing:0}
+.hit .g{font-size:17px;font-weight:600;margin-top:3px}.hit .p{color:var(--mut);font-size:14px}
+details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut);font-size:14px;padding:4px 0}
+.s{border-top:4px solid var(--c)}.s h3{margin:0 0 4px;font-size:16px}.s p{margin:4px 0;color:var(--mut);font-size:14px}
+.s a{color:var(--ink)}.s .err{color:var(--warn)}.s img{width:100%;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+/* ÖV */
+.dep{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)}
+.dep:last-child{border-bottom:0}
+.line{min-width:38px;text-align:center;font-weight:700;font-size:14px;border-radius:7px;padding:3px 7px;background:var(--ink);color:var(--bg)}
+.dest{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.when{text-align:right;font-variant-numeric:tabular-nums}
+.when b{font-size:18px}.when .t{display:block;color:var(--mut);font-size:12.5px}
+.late{color:var(--warn);font-weight:600}
+.muted{color:var(--mut);font-size:13px}
+.err{color:var(--warn)}
+button.reload{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Mittagsmenüs</h1>
+  <div class="sub"><span id="subtitle"></span><span id="status"></span></div>
+</header>
+
+<main>
+  <section class="view" id="view-menus"></section>
+  <section class="view" id="view-oev"></section>
+</main>
+
+<nav class="tabs" id="tabs"></nav>
+
+<script>
+/* ======================================================================
+   Module: Jedes Modul hat id, Titel, Icon und eine render()-Funktion.
+   Neue Module (z. B. Licht/Hausautomation) einfach hier ergänzen.
+   ====================================================================== */
+const OEV_STATION = { id: "8589580", name: "St. Gallen, Guggeien" };
+const WT = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const parseISO = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const $ = id => document.getElementById(id);
+
+const ICONS = {
+  menus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1.5 3 3.5 3"/></svg>',
+  oev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21l1-3M16 21l-1-3"/><circle cx="8" cy="14.5" r=".8" fill="currentColor"/><circle cx="16" cy="14.5" r=".8" fill="currentColor"/></svg>',
+};
+
+const MODULE = [
+  { id: "menus", titel: "Mittagsmenüs", tab: "Menüs", render: renderMenus },
+  { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev, verlassen: stopOev },
+];
+
+let aktiv = null;
+function zeige(id) {
+  const m = MODULE.find(x => x.id === id) || MODULE[0];
+  if (aktiv && aktiv.verlassen) aktiv.verlassen();
+  aktiv = m;
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + m.id));
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.id === m.id));
+  $("title").textContent = m.titel; $("subtitle").textContent = ""; $("status").innerHTML = "";
+  try { localStorage.setItem("tab", m.id); } catch (e) {}
+  history.replaceState(null, "", "#" + m.id);
+  m.render($("view-" + m.id));
+}
+$("tabs").innerHTML = MODULE.map(m => `<button data-id="${m.id}">${ICONS[m.id] || ""}${esc(m.tab)}</button>`).join("");
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) zeige(b.dataset.id); });
+
+/* ============================ Menüs ============================ */
+let menuDaten = null, wochenIndex = null;
+
+async function renderMenus(el) {
+  if (!menuDaten) {
+    el.innerHTML = '<p class="muted">Lade Menüs …</p>';
+    try {
+      const r = await fetch("data/menus.json?t=" + Date.now(), { cache: "no-store" });
+      menuDaten = await r.json();
+    } catch (e) {
+      el.innerHTML = '<p class="err">Menüs konnten nicht geladen werden. Bist du online?</p>';
+      return;
+    }
+  }
+  const heute = new Date(); heute.setHours(0,0,0,0);
+  const heuteIso = iso(heute);
+  const wochen = menuDaten.wochen.filter((w, i) => i === 0 ||
+      w.quellen.some(q => q.eintraege.length || q.woche.length));
+  if (wochenIndex === null) {
+    // am Wochenende automatisch nächste Woche zeigen, falls vorhanden
+    wochenIndex = (heute.getDay() === 0 || heute.getDay() === 6) && wochen.length > 1 ? 1 : 0;
+  }
+  const woche = wochen[Math.min(wochenIndex, wochen.length - 1)];
+  const montag = parseISO(woche.montag);
+  const sonntag = new Date(montag); sonntag.setDate(montag.getDate() + 6);
+  $("subtitle").textContent = `${montag.toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit"})} – ${sonntag.toLocaleDateString("de-CH")}`;
+  const akt = new Date(menuDaten.aktualisiert);
+  $("status").textContent = "Stand " + akt.toLocaleString("de-CH", {weekday:"short", hour:"2-digit", minute:"2-digit"});
+
+  let h = "";
+  if (wochen.length > 1) {
+    h += '<div class="chips">' + wochen.map((w, i) =>
+      `<button class="chip ${i === wochenIndex ? "on" : ""}" data-w="${i}">${i === 0 ? "Diese Woche" : "Nächste Woche"}</button>`).join("") + "</div>";
+  }
+  // Wochenangebote (z. B. Berit Wochenhit)
+  for (const q of woche.quellen) for (const x of q.woche) {
+    h += `<div class="card hit" style="--c:${q.farbe}"><div class="n">${esc(q.name)} · ${esc(x.rubrik || "Wochenangebot")}<span>jeden Tag</span></div>
+          <div class="g">${esc(x.gericht)}</div>${x.preis ? `<div class="p">${esc(x.preis)}</div>` : ""}</div>`;
+  }
+  // Tage
+  const daten = new Set(woche.quellen.flatMap(q => q.eintraege.map(e => e.datum)));
+  const tage = [...daten].some(d => parseISO(d).getDay() % 6 === 0) ? 7 : 5;
+  for (let i = 0; i < tage; i++) {
+    const d = new Date(montag); d.setDate(montag.getDate() + i);
+    const di = iso(d);
+    const cls = di === heuteIso ? "today" : d < heute ? "past" : "";
+    let inhalt = "";
+    for (const q of woche.quellen) {
+      const items = q.eintraege.filter(e => e.datum === di);
+      if (!items.length) continue;
+      inhalt += `<div class="src" style="--c:${q.farbe}"><div class="n">${esc(q.name)}</div>` +
+        items.map(e => `<div class="dish">${esc(e.gericht)} ${e.preis ? `<span class="p">· ${esc(e.preis)}</span>` : ""}</div>`).join("") + "</div>";
+    }
+    h += `<div class="card day ${cls}" id="d-${di}"><h2><span>${WT[i]}${di === heuteIso ? '<span class="badge">heute</span>' : ""}</span>
+          <small>${d.toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit"})}</small></h2>
+          ${inhalt || '<div class="none">Kein Angebot</div>'}</div>`;
+  }
+  // Quellen / Infos
+  h += '<details class="info"><summary>Infos, Originale &amp; Bestellung</summary>';
+  for (const q of woche.quellen) {
+    const links = [q.link && `<a href="${esc(q.link)}" target="_blank" rel="noopener">Website</a>`,
+                   q.dokument && `<a href="${esc(q.dokument)}" target="_blank" rel="noopener">Menü-PDF</a>`,
+                   q.bild && `<a href="${esc(q.bild)}" target="_blank" rel="noopener">Menübild</a>`].filter(Boolean).join(" · ");
+    const tel = (q.info.match(/0\d{2} \d{3} \d{2} \d{2}/) || [])[0];
+    h += `<div class="card s" style="--c:${q.farbe}"><h3>${esc(q.name)}</h3>
+      ${q.info ? `<p>${esc(q.info)}</p>` : ""}${tel ? `<p><a href="tel:${tel.replace(/ /g,"")}">📞 ${tel} anrufen</a></p>` : ""}
+      ${q.fehler ? `<p class="err">${esc(q.fehler)}</p>` : ""}<p>${links}</p>
+      ${q.bild ? `<img loading="lazy" src="${esc(q.bild)}" alt="Menü ${esc(q.name)}">` : ""}</div>`;
+  }
+  h += "</details>";
+  el.innerHTML = h;
+  el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wochenIndex = +b.dataset.w; renderMenus(el); });
+  const t = el.querySelector(".day.today");
+  if (t) setTimeout(() => t.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+}
+
+/* ============================ ÖV ============================ */
+let oevTimer = null;
+function stopOev() { clearInterval(oevTimer); oevTimer = null; }
+
+async function renderOev(el) {
+  $("subtitle").textContent = OEV_STATION.name;
+  if (!el.innerHTML.includes("dep")) el.innerHTML = '<p class="muted">Lade Abfahrten …</p>';
+  const laden = async () => {
+    try {
+      const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${OEV_STATION.id}&limit=20`);
+      const j = await r.json();
+      const jetzt = Date.now();
+      const rows = (j.stationboard || []).map(x => {
+        const plan = new Date(x.stop.departure.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+        const prog = x.stop.prognosis && x.stop.prognosis.departure
+          ? new Date(x.stop.prognosis.departure.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"))
+          : new Date(plan.getTime() + (x.stop.delay || 0) * 60000);
+        const delay = x.stop.delay || Math.round((prog - plan) / 60000);
+        const min = Math.round((prog - jetzt) / 60000);
+        return { linie: x.number || x.category, ziel: x.to, plan, min, delay, gleis: x.stop.platform };
+      }).filter(x => x.min >= -1);
+      el.innerHTML = '<div class="card">' + (rows.length ? rows.map(x => `
+        <div class="dep"><span class="line">${esc(x.linie)}</span>
+          <div><div class="dest">${esc(x.ziel)}</div>${x.gleis ? `<div class="muted">Kante ${esc(x.gleis)}</div>` : ""}</div>
+          <div class="when"><b>${x.min <= 0 ? "jetzt" : x.min + "′"}</b>
+            <span class="t">${x.plan.toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}${x.delay > 0 ? ` <span class="late">+${x.delay}</span>` : ""}</span></div>
+        </div>`).join("") : '<p class="muted">Keine Abfahrten in nächster Zeit.</p>') + "</div>";
+      $("status").innerHTML = `<button class="reload" id="oevReload">↻ ${new Date().toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}</button>`;
+      $("oevReload").onclick = laden;
+    } catch (e) {
+      el.innerHTML = '<p class="err">Abfahrten konnten nicht geladen werden. Bist du online?</p>';
+    }
+  };
+  stopOev();
+  await laden();
+  oevTimer = setInterval(laden, 30000);
+}
+
+/* ============================ Start ============================ */
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && aktiv) {
+    if (aktiv.id === "menus") menuDaten = null;   // nach Rückkehr frische Daten
+    zeige(aktiv.id);
+  } else if (aktiv && aktiv.verlassen) aktiv.verlassen();
+});
+let start = location.hash.slice(1);
+try { start = start || localStorage.getItem("tab"); } catch (e) {}
+zeige(start || "menus");
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
