@@ -15,6 +15,9 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 18px 10px;border-bottom:1px solid var(--line)}
 header h1{margin:0;font-size:22px;letter-spacing:-.01em}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:30px}
+#hwetter{display:flex;align-items:center;gap:6px;color:var(--ink);text-decoration:none;white-space:nowrap}
+#hwetter .ic{font-size:22px}#hwetter b{font-size:20px}#hwetter small{color:var(--mut);font-size:12.5px;display:block;line-height:1.2}
 header .sub{color:var(--mut);font-size:13px;margin-top:2px;display:flex;justify-content:space-between;align-items:center;gap:10px;height:28px}
 main{padding:14px 14px calc(90px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
 .view{display:none}.view.on{display:block}
@@ -77,7 +80,15 @@ nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;
 .abf{border-left:6px solid var(--c)}
 .abf .n{font-size:11.5px;font-weight:700;color:var(--c);text-transform:uppercase;letter-spacing:.05em}
 .abf .gross{font-size:21px;font-weight:700;margin:2px 0}
-.abf.bald,.abrow.bald{background:color-mix(in srgb,var(--c) 10%,var(--card))}
+.abf.bald,.abrow.bald{background:color-mix(in srgb,var(--c) 18%,var(--card));border-color:var(--c)}
+.abf{border-left-width:8px!important}
+.abf .n{display:flex;justify-content:space-between;align-items:center}
+.pill{display:inline-block;background:var(--c);color:#fff;font-weight:700;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 11px}
+.hinweis{color:var(--c);font-weight:700;text-transform:none;letter-spacing:0;font-size:14px}
+.abliste{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.abx{border:1px solid var(--line)!important;border-left:6px solid var(--c)!important;border-radius:10px;padding:8px 10px}
+.abx.bald{border:2px solid var(--c)!important;border-left-width:6px!important}
+.abx.bald .wann .t{color:var(--c);font-weight:700}
 .weitere{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .weitere span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}
 .abrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);border-radius:8px}
@@ -92,7 +103,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 </head>
 <body>
 <header>
-  <h1 id="title">Mittagsmenüs</h1>
+  <div class="top"><h1 id="title">Mittagsmenüs</h1><a id="hwetter" href="#wetter" data-goto="wetter"></a></div>
   <div class="sub"><span id="subtitle"></span><span id="status"></span></div>
 </header>
 
@@ -140,7 +151,7 @@ const MODULE = [
   { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev,   verlassen: stopTimer },
   { id: "wetter", titel: "Wetter",      tab: "Wetter", render: renderWetter },
   { id: "news",   titel: "Mitteilungen", tab: "News",  render: renderNews },
-  { id: "abfall", titel: "Abfuhr",      tab: "Abfall", render: renderAbfall },
+  { id: "abfall", titel: "Abfuhr",      tab: "Abfuhr", render: renderAbfall },
 ];
 
 let aktiv = null;
@@ -152,6 +163,7 @@ function zeige(id) {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.id === m.id));
   const gleich = vorher === m;
   $("title").textContent = m.titel;
+  $("hwetter").innerHTML = "";
   if (!gleich) { $("subtitle").textContent = ""; $("status").innerHTML = ""; }
   history.replaceState(null, "", "#" + m.id);
   scrollTo(0, 0);
@@ -270,7 +282,7 @@ async function renderAbfall(el) {
     const [n, ...rest] = t;
     const bald = /heute|morgen/.test(relTag(n.tag));
     return `<div class="card abf ${bald ? "bald" : ""}" style="--c:${ABFALL_FARBE[art]}">
-      <div class="n">${art}</div>
+      <div class="n"><span class="pill">${art}</span>${bald ? `<span class="hinweis">${relTag(n.tag)}!</span>` : ""}</div>
       <div class="gross">${n.tag.toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" })}</div>
       <div class="muted">${relTag(n.tag)} · ab 07:00 bereitstellen</div>
       <div class="weitere">${rest.slice(0, 5).map(x => `<span>${kurzDatum(x.tag)}</span>`).join("")}</div></div>`;
@@ -278,14 +290,14 @@ async function renderAbfall(el) {
 }
 
 function abfallKachel(liste) {
-  return `<div class="card"><div class="ch"><h2>Nächste Abfuhr</h2><a href="#abfall" data-goto="abfall">Alle →</a></div>` +
+  return `<div class="card"><div class="ch"><h2>Nächste Abfuhr</h2><a href="#abfall" data-goto="abfall">Alle →</a></div><div class="abliste">` +
     ABFALL.arten.map(art => {
       const n = liste.find(x => x.art === art);
       if (!n) return "";
       const r = relTag(n.tag), bald = r === "heute" || r === "morgen";
-      return `<div class="abrow ${bald ? "bald" : ""}" style="--c:${ABFALL_FARBE[art]}"><span class="dot"></span><b>${art}</b>
+      return `<div class="abrow abx ${bald ? "bald" : ""}" style="--c:${ABFALL_FARBE[art]}"><span class="pill">${art}</span><span></span>
         <span class="wann">${kurzDatum(n.tag)}<span class="t">${r}</span></span></div>`;
-    }).join("") + "</div>";
+    }).join("") + "</div></div>";
 }
 
 /* ============================ Wetter ============================ */
@@ -383,6 +395,12 @@ async function renderWetter(el) {
   }).catch(() => { $("w-station").innerHTML = '<p class="err">Messwerte der Wetterstation nicht verfügbar.</p>'; });
 }
 
+function wetterHeader(v) {
+  const c = v.current, [ic, txt] = wc(c.weather_code);
+  return `<span class="ic">${ic}</span><span><b>${rund(c.temperature_2m)}°</b>
+    <small>${rund(v.daily.temperature_2m_min[0])}° / ${rund(v.daily.temperature_2m_max[0])}°</small></span>`;
+}
+
 function wetterKachel(v, regen) {
   const c = v.current, [ic, txt] = wc(c.weather_code);
   const nass = regen && regen.filter(s => s.regnet).map(s => s.name);
@@ -446,7 +464,7 @@ async function renderNews(el) {
 }
 
 function newsKachel(d) {
-  const alle = Object.values(d).flat().sort((a, b) => b.zeit - a.zeit).slice(0, 2);
+  const alle = NEWS.map(n => (d[n.id] || [])[0]).filter(Boolean);   // je die neueste Mitteilung von Stadt und Polizei
   return `<div class="card"><div class="ch"><h2>Neuigkeiten</h2><a href="#news" data-goto="news">Alle →</a></div>
     <div class="nlist">${alle.map(x => newsItem(x, false)).join("")}</div></div>`;
 }
@@ -460,13 +478,12 @@ async function renderHeute(el) {
     el.innerHTML = `
       <div class="card"><div class="ch"><h2>Nächste Busse</h2><a href="#oev" data-goto="oev">Alle →</a></div>
         <div class="muted">${esc(OEV_STATION.name)}</div><div id="h-oev"><p class="muted">Lade …</p></div></div>
-      <div id="h-wetter"></div>
       <div id="h-menu"><p class="muted">Lade Menüs …</p></div>
       <div id="h-news"></div>
       <div id="h-abfall"></div>`;
   }
   const oevLaden = async () => {
-    try { $("h-oev").innerHTML = abfahrtenHtml(await ladeAbfahrten(4)); }
+    try { $("h-oev").innerHTML = abfahrtenHtml(await ladeAbfahrten(2)); }
     catch (e) { $("h-oev").innerHTML = '<p class="err">Abfahrten nicht verfügbar. Bist du online?</p>'; }
     $("status").textContent = "↻ " + hhmm(new Date());
   };
@@ -475,8 +492,7 @@ async function renderHeute(el) {
   timer = setInterval(oevLaden, 30000);
 
   ladeAbfall().then(l => { $("h-abfall").innerHTML = abfallKachel(l); }).catch(() => {});
-  Promise.all([ladeVorhersage(), ladeRegenStadt().catch(() => null)])
-    .then(([v, r]) => { $("h-wetter").innerHTML = wetterKachel(v, r); }).catch(() => {});
+  ladeVorhersage().then(v => { if (aktiv && aktiv.id === "heute") $("hwetter").innerHTML = wetterHeader(v); }).catch(() => {});
   ladeNews().then(d => { $("h-news").innerHTML = newsKachel(d); }).catch(() => {});
   try {
     const daten = await ladeMenus();
