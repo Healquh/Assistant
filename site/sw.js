@@ -1,5 +1,5 @@
 // Offline-Unterstützung: App-Hülle cachen, Daten immer zuerst frisch aus dem Netz holen.
-const CACHE = "assistant-v11";
+const CACHE = "assistant-v12";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/favicon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

@@ -90,6 +90,10 @@ nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;
 .oevknoepfe .zweit{background:var(--card);color:var(--ink);font-size:15px}
 .hst{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-weight:600;color:var(--ink);
   background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;text-align:left}
+.hst .nr{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;margin-right:10px}
+.karte{height:220px;border-radius:12px;margin-top:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.hstpin{background:#1f2421;color:#fff;border:2px solid #fff;border-radius:50%;font:700 12px/22px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.leaflet-container{font:inherit}
 .con.ausweich{border:2px dashed #b5562f}
 .con .aw{font-size:12px;font-weight:700;color:#b5562f;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
 .con .conkopf{display:flex;justify-content:space-between;align-items:baseline}.con .zeit{font-size:19px}
@@ -626,8 +630,41 @@ function standort() {
 async function haltestellenInDerNaehe(anzahl) {
   const c = await standort();
   const j = await (await fetch(`https://transport.opendata.ch/v1/locations?x=${c.latitude}&y=${c.longitude}&type=station`)).json();
-  return (j.stations || []).filter(s => s.id && s.name).slice(0, anzahl)
-    .map(s => ({ id: s.id, name: s.name, distanz: s.distance }));
+  const liste = (j.stations || []).filter(s => s.id && s.name).slice(0, anzahl)
+    .map(s => ({ id: s.id, name: s.name, distanz: s.distance,
+                 lat: s.coordinate && s.coordinate.x, lon: s.coordinate && s.coordinate.y }));
+  liste.ich = { lat: c.latitude, lon: c.longitude };
+  return liste;
+}
+
+// Kleine Karte (Leaflet, im Projekt mitgeliefert; Kartenbild: swisstopo) – wird erst bei Bedarf geladen
+let leafletLaden = null;
+function ladeLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (!leafletLaden) leafletLaden = new Promise((ok, nein) => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/leaflet/leaflet.css"; document.head.appendChild(css);
+    const js = document.createElement("script"); js.src = "vendor/leaflet/leaflet.js"; js.onload = ok; js.onerror = nein; document.head.appendChild(js);
+  });
+  return leafletLaden;
+}
+async function zeigeKarte(el, liste, beiWahl) {
+  try { await ladeLeaflet(); } catch (e) { el.remove(); return; }
+  const karte = L.map(el, { zoomControl: false, attributionControl: true });
+  karte.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+  L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg",
+    { maxZoom: 18, attribution: "© swisstopo" }).addTo(karte);
+  const punkte = [];
+  if (liste.ich) {
+    const p = [liste.ich.lat, liste.ich.lon]; punkte.push(p);
+    L.circleMarker(p, { radius: 8, color: "#fff", weight: 3, fillColor: "#2f6fb0", fillOpacity: 1 }).addTo(karte).bindTooltip("Du");
+  }
+  liste.forEach((h, i) => {
+    if (h.lat == null) return;
+    const p = [h.lat, h.lon]; punkte.push(p);
+    L.marker(p, { icon: L.divIcon({ className: "hstpin", html: String(i + 1), iconSize: [26, 26] }) })
+      .addTo(karte).on("click", () => beiWahl(i)).bindTooltip(h.name);
+  });
+  if (punkte.length) karte.fitBounds(punkte, { padding: [28, 28], maxZoom: 17 });
 }
 
 async function ladeVerbindungen(von, ziel = OEV_STATION) {
@@ -697,16 +734,19 @@ async function renderOev(el) {
     el.innerHTML = knoepfe + '<div class="card"><p class="muted">Suche Haltestellen in deiner Nähe …</p></div>';
     binde();
     try {
-      const liste = await haltestellenInDerNaehe(art === "heim" ? 3 : 4);
+      const liste = await haltestellenInDerNaehe(4);
       if (!liste.length) throw new Error("Keine Haltestellen in der Nähe gefunden.");
       el.innerHTML = knoepfe + `<div class="card"><div class="ch"><h2>${art === "heim" ? "Abfahrt nach Guggeien von …" : "Haltestellen in der Nähe"}</h2></div>` +
-        liste.map((h, i) => `<button class="hst" data-i="${i}"><span>${esc(h.name)}</span><span class="muted">${distText(h.distanz)}</span></button>`).join("") + "</div>";
+        liste.map((h, i) => `<button class="hst" data-i="${i}"><span><span class="nr">${i + 1}</span>${esc(h.name)}</span><span class="muted">${distText(h.distanz)}</span></button>`).join("") +
+        '<div class="karte" id="hstKarte"></div></div>';
       binde();
-      el.querySelectorAll(".hst").forEach(b => b.onclick = () => {
-        const h = liste[+b.dataset.i];
+      const nimm = i => {
+        const h = liste[i];
         if (art === "heim") { oev.modus = "heim"; oev.von = h; } else { oev.modus = "tafel"; oev.station = h; }
         renderOev(el);
-      });
+      };
+      el.querySelectorAll(".hst").forEach(b => b.onclick = () => nimm(+b.dataset.i));
+      zeigeKarte($("hstKarte"), liste, nimm);
     } catch (e) {
       el.innerHTML = knoepfe + `<div class="card"><p class="err">${esc(e.message)}</p></div>`;
       binde();
