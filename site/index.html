@@ -51,7 +51,10 @@ details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut)
 .line{min-width:38px;text-align:center;font-weight:700;font-size:14px;border-radius:7px;padding:3px 7px;background:var(--ink);color:var(--bg)}
 .dest{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .when{text-align:right;font-variant-numeric:tabular-nums}
-.when b{font-size:18px}.when .t{display:block;color:var(--mut);font-size:12.5px}
+.when b{font-size:19px}.when .t{display:block;color:var(--mut);font-size:12.5px}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ch h2{margin:0;font-size:17px}.ch a{color:var(--mut);font-size:14px;text-decoration:none;white-space:nowrap}
+#h-oev .dep:last-child{padding-bottom:2px}
 .late{color:var(--warn);font-weight:600}
 .muted{color:var(--mut);font-size:13px}
 .err{color:var(--warn)}
@@ -65,6 +68,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 </header>
 
 <main>
+  <section class="view" id="view-heute"></section>
   <section class="view" id="view-menus"></section>
   <section class="view" id="view-oev"></section>
 </main>
@@ -81,16 +85,19 @@ const WT = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Son
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const parseISO = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const hhmm = d => d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
 const $ = id => document.getElementById(id);
 
 const ICONS = {
+  heute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
   menus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1.5 3 3.5 3"/></svg>',
   oev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21l1-3M16 21l-1-3"/><circle cx="8" cy="14.5" r=".8" fill="currentColor"/><circle cx="16" cy="14.5" r=".8" fill="currentColor"/></svg>',
 };
 
 const MODULE = [
+  { id: "heute", titel: "Heute",        tab: "Heute", render: renderHeute, verlassen: stopTimer },
   { id: "menus", titel: "Mittagsmenüs", tab: "Menüs", render: renderMenus },
-  { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev, verlassen: stopOev },
+  { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev,   verlassen: stopTimer },
 ];
 
 let aktiv = null;
@@ -101,31 +108,120 @@ function zeige(id) {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + m.id));
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.id === m.id));
   $("title").textContent = m.titel; $("subtitle").textContent = ""; $("status").innerHTML = "";
-  try { localStorage.setItem("tab", m.id); } catch (e) {}
   history.replaceState(null, "", "#" + m.id);
+  scrollTo(0, 0);
   m.render($("view-" + m.id));
 }
 $("tabs").innerHTML = MODULE.map(m => `<button data-id="${m.id}">${ICONS[m.id] || ""}${esc(m.tab)}</button>`).join("");
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) zeige(b.dataset.id); });
+document.addEventListener("click", e => { const a = e.target.closest("[data-goto]"); if (a) { e.preventDefault(); zeige(a.dataset.goto); } });
 
-/* ============================ Menüs ============================ */
+let timer = null;
+function stopTimer() { clearInterval(timer); timer = null; }
+
+/* ============================ Daten ============================ */
 let menuDaten = null, wochenIndex = null;
 
-async function renderMenus(el) {
+async function ladeMenus() {
   if (!menuDaten) {
-    el.innerHTML = '<p class="muted">Lade Menüs …</p>';
-    try {
-      const r = await fetch("data/menus.json?t=" + Date.now(), { cache: "no-store" });
-      menuDaten = await r.json();
-    } catch (e) {
-      el.innerHTML = '<p class="err">Menüs konnten nicht geladen werden. Bist du online?</p>';
-      return;
-    }
+    const r = await fetch("data/menus.json?t=" + Date.now(), { cache: "no-store" });
+    menuDaten = await r.json();
   }
+  return menuDaten;
+}
+
+async function ladeAbfahrten(limit) {
+  const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${OEV_STATION.id}&limit=${limit + 5}`);
+  const j = await r.json();
+  const jetzt = Date.now();
+  const zeit = s => new Date(s.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+  return (j.stationboard || []).map(x => {
+    const plan = zeit(x.stop.departure);
+    const prog = x.stop.prognosis && x.stop.prognosis.departure ? zeit(x.stop.prognosis.departure)
+               : new Date(plan.getTime() + (x.stop.delay || 0) * 60000);
+    const delay = x.stop.delay || Math.round((prog - plan) / 60000);
+    return { linie: x.number || x.category, ziel: x.to, plan, min: Math.round((prog - jetzt) / 60000),
+             delay, gleis: x.stop.platform };
+  }).filter(x => x.min >= -1).slice(0, limit);
+}
+
+function abfahrtenHtml(rows) {
+  if (!rows.length) return '<p class="muted">Keine Abfahrten in nächster Zeit.</p>';
+  return rows.map(x => `
+    <div class="dep"><span class="line">${esc(x.linie)}</span>
+      <div><div class="dest">${esc(x.ziel)}</div>${x.gleis ? `<div class="muted">Kante ${esc(x.gleis)}</div>` : ""}</div>
+      <div class="when"><b>${hhmm(x.plan)}</b>${x.delay > 0 ? ` <span class="late">+${x.delay}</span>` : ""}
+        <span class="t">${x.min <= 0 ? "jetzt" : "in " + x.min + " Min."}</span></div>
+    </div>`).join("");
+}
+
+function aktuelleWoche(daten) {
   const heute = new Date(); heute.setHours(0,0,0,0);
+  const wochen = daten.wochen.filter((w, i) => i === 0 || w.quellen.some(q => q.eintraege.length || q.woche.length));
+  return { heute, wochen };
+}
+
+function hitsHtml(woche) {
+  let h = "";
+  for (const q of woche.quellen) for (const x of q.woche) {
+    h += `<div class="card hit" style="--c:${q.farbe}"><div class="n">${esc(q.name)} · ${esc(x.rubrik || "Wochenangebot")}<span>jeden Tag</span></div>
+          <div class="g">${esc(x.gericht)}</div>${x.preis ? `<div class="p">${esc(x.preis)}</div>` : ""}</div>`;
+  }
+  return h;
+}
+
+function tagInhalt(woche, di) {
+  let inhalt = "";
+  for (const q of woche.quellen) {
+    const items = q.eintraege.filter(e => e.datum === di);
+    if (!items.length) continue;
+    inhalt += `<div class="src" style="--c:${q.farbe}"><div class="n">${esc(q.name)}</div>` +
+      items.map(e => `<div class="dish">${esc(e.gericht)} ${e.preis ? `<span class="p">· ${esc(e.preis)}</span>` : ""}</div>`).join("") + "</div>";
+  }
+  return inhalt;
+}
+
+/* ============================ Heute ============================ */
+async function renderHeute(el) {
+  const heute = new Date();
+  $("subtitle").textContent = heute.toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" });
+  if (!el.querySelector("#h-oev")) {
+    el.innerHTML = `
+      <div class="card"><div class="ch"><h2>Nächste Busse</h2><a href="#oev" data-goto="oev">Alle →</a></div>
+        <div class="muted">${esc(OEV_STATION.name)}</div><div id="h-oev"><p class="muted">Lade …</p></div></div>
+      <div id="h-menu"><p class="muted">Lade Menüs …</p></div>`;
+  }
+  const oevLaden = async () => {
+    try { $("h-oev").innerHTML = abfahrtenHtml(await ladeAbfahrten(4)); }
+    catch (e) { $("h-oev").innerHTML = '<p class="err">Abfahrten nicht verfügbar. Bist du online?</p>'; }
+    $("status").textContent = "↻ " + hhmm(new Date());
+  };
+  stopTimer();
+  oevLaden();
+  timer = setInterval(oevLaden, 30000);
+
+  try {
+    const daten = await ladeMenus();
+    const { wochen } = aktuelleWoche(daten);
+    const di = iso(heute);
+    const woche = wochen.find(w => { const m = parseISO(w.montag); const s = new Date(m); s.setDate(m.getDate() + 6);
+                                     return di >= w.montag && di <= iso(s); }) || wochen[0];
+    const inhalt = tagInhalt(woche, di);
+    $("h-menu").innerHTML = hitsHtml(woche) + `
+      <div class="card day today"><div class="ch"><h2>Mittagsmenüs heute</h2><a href="#menus" data-goto="menus">Ganze Woche →</a></div>
+        ${inhalt || '<div class="none">Heute kein Mittagsmenü.</div>'}</div>`;
+  } catch (e) {
+    $("h-menu").innerHTML = '<p class="err">Menüs konnten nicht geladen werden. Bist du online?</p>';
+  }
+}
+
+/* ============================ Menüs ============================ */
+async function renderMenus(el) {
+  if (!menuDaten) el.innerHTML = '<p class="muted">Lade Menüs …</p>';
+  try { await ladeMenus(); }
+  catch (e) { el.innerHTML = '<p class="err">Menüs konnten nicht geladen werden. Bist du online?</p>'; return; }
+  const { heute, wochen } = aktuelleWoche(menuDaten);
   const heuteIso = iso(heute);
-  const wochen = menuDaten.wochen.filter((w, i) => i === 0 ||
-      w.quellen.some(q => q.eintraege.length || q.woche.length));
   if (wochenIndex === null) {
     // am Wochenende automatisch nächste Woche zeigen, falls vorhanden
     wochenIndex = (heute.getDay() === 0 || heute.getDay() === 6) && wochen.length > 1 ? 1 : 0;
@@ -142,32 +238,18 @@ async function renderMenus(el) {
     h += '<div class="chips">' + wochen.map((w, i) =>
       `<button class="chip ${i === wochenIndex ? "on" : ""}" data-w="${i}">${i === 0 ? "Diese Woche" : "Nächste Woche"}</button>`).join("") + "</div>";
   }
-  // Wochenangebote (z. B. Berit Wochenhit)
-  let hits = "";
-  for (const q of woche.quellen) for (const x of q.woche) {
-    hits += `<div class="card hit" style="--c:${q.farbe}"><div class="n">${esc(q.name)} · ${esc(x.rubrik || "Wochenangebot")}<span>jeden Tag</span></div>
-          <div class="g">${esc(x.gericht)}</div>${x.preis ? `<div class="p">${esc(x.preis)}</div>` : ""}</div>`;
-  }
+  const hits = hitsHtml(woche);
   if (hits) h += `<div class="stick">${hits}</div>`;
-  // Tage
   const daten = new Set(woche.quellen.flatMap(q => q.eintraege.map(e => e.datum)));
   const tage = [...daten].some(d => parseISO(d).getDay() % 6 === 0) ? 7 : 5;
   for (let i = 0; i < tage; i++) {
     const d = new Date(montag); d.setDate(montag.getDate() + i);
     const di = iso(d);
     const cls = di === heuteIso ? "today" : d < heute ? "past" : "";
-    let inhalt = "";
-    for (const q of woche.quellen) {
-      const items = q.eintraege.filter(e => e.datum === di);
-      if (!items.length) continue;
-      inhalt += `<div class="src" style="--c:${q.farbe}"><div class="n">${esc(q.name)}</div>` +
-        items.map(e => `<div class="dish">${esc(e.gericht)} ${e.preis ? `<span class="p">· ${esc(e.preis)}</span>` : ""}</div>`).join("") + "</div>";
-    }
     h += `<div class="card day ${cls}" id="d-${di}"><h2><span>${WT[i]}${di === heuteIso ? '<span class="badge">heute</span>' : ""}</span>
           <small>${d.toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit"})}</small></h2>
-          ${inhalt || '<div class="none">Kein Angebot</div>'}</div>`;
+          ${tagInhalt(woche, di) || '<div class="none">Kein Angebot</div>'}</div>`;
   }
-  // Quellen / Infos
   h += '<details class="info"><summary>Infos, Originale &amp; Bestellung</summary>';
   for (const q of woche.quellen) {
     const links = [q.link && `<a href="${esc(q.link)}" target="_blank" rel="noopener">Website</a>`,
@@ -196,53 +278,32 @@ function masse() {
 addEventListener("resize", masse);
 
 /* ============================ ÖV ============================ */
-let oevTimer = null;
-function stopOev() { clearInterval(oevTimer); oevTimer = null; }
-
 async function renderOev(el) {
   $("subtitle").textContent = OEV_STATION.name;
-  if (!el.innerHTML.includes("dep")) el.innerHTML = '<p class="muted">Lade Abfahrten …</p>';
+  if (!el.querySelector(".card")) el.innerHTML = '<p class="muted">Lade Abfahrten …</p>';
   const laden = async () => {
     try {
-      const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${OEV_STATION.id}&limit=20`);
-      const j = await r.json();
-      const jetzt = Date.now();
-      const rows = (j.stationboard || []).map(x => {
-        const plan = new Date(x.stop.departure.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
-        const prog = x.stop.prognosis && x.stop.prognosis.departure
-          ? new Date(x.stop.prognosis.departure.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"))
-          : new Date(plan.getTime() + (x.stop.delay || 0) * 60000);
-        const delay = x.stop.delay || Math.round((prog - plan) / 60000);
-        const min = Math.round((prog - jetzt) / 60000);
-        return { linie: x.number || x.category, ziel: x.to, plan, min, delay, gleis: x.stop.platform };
-      }).filter(x => x.min >= -1);
-      el.innerHTML = '<div class="card">' + (rows.length ? rows.map(x => `
-        <div class="dep"><span class="line">${esc(x.linie)}</span>
-          <div><div class="dest">${esc(x.ziel)}</div>${x.gleis ? `<div class="muted">Kante ${esc(x.gleis)}</div>` : ""}</div>
-          <div class="when"><b>${x.min <= 0 ? "jetzt" : x.min + "′"}</b>
-            <span class="t">${x.plan.toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}${x.delay > 0 ? ` <span class="late">+${x.delay}</span>` : ""}</span></div>
-        </div>`).join("") : '<p class="muted">Keine Abfahrten in nächster Zeit.</p>') + "</div>";
-      $("status").innerHTML = `<button class="reload" id="oevReload">↻ ${new Date().toLocaleTimeString("de-CH",{hour:"2-digit",minute:"2-digit"})}</button>`;
+      el.innerHTML = '<div class="card">' + abfahrtenHtml(await ladeAbfahrten(20)) + "</div>";
+      $("status").innerHTML = `<button class="reload" id="oevReload">↻ ${hhmm(new Date())}</button>`;
       $("oevReload").onclick = laden;
     } catch (e) {
       el.innerHTML = '<p class="err">Abfahrten konnten nicht geladen werden. Bist du online?</p>';
     }
   };
-  stopOev();
+  stopTimer();
   await laden();
-  oevTimer = setInterval(laden, 30000);
+  timer = setInterval(laden, 30000);
 }
 
 /* ============================ Start ============================ */
+let wegSeit = 0;
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && aktiv) {
-    if (aktiv.id === "menus") menuDaten = null;   // nach Rückkehr frische Daten
-    zeige(aktiv.id);
-  } else if (aktiv && aktiv.verlassen) aktiv.verlassen();
+  if (document.visibilityState === "hidden") { wegSeit = Date.now(); stopTimer(); return; }
+  if (!aktiv) return;
+  menuDaten = null;                                   // nach Rückkehr frische Daten
+  zeige(Date.now() - wegSeit > 30 * 60000 ? "heute" : aktiv.id);   // nach 30 Min. wieder Startseite
 });
-let start = location.hash.slice(1);
-try { start = start || localStorage.getItem("tab"); } catch (e) {}
-zeige(start || "menus");
+zeige(location.hash.slice(1) || "heute");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
