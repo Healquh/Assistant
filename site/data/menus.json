@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-02T15:00+01:00",
+ "aktualisiert": "2026-12-02T15:09+01:00",
  "wochen": [
   {
    "montag": "2026-11-30",
@@ -152,15 +152,34 @@
     },
     {
      "id": "gemsli",
-     "name": "Gemsli",
-     "farbe": "#777",
-     "link": "",
-     "info": "",
-     "bild": "",
+     "name": "Gemsli Teufen",
+     "farbe": "#b5562f",
+     "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
+     "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
+     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2026/11/Bildschirmfoto-2026-11-29-um-15.56.16.png",
      "dokument": "",
-     "eintraege": [],
+     "eintraege": [
+      {
+       "datum": "2026-11-30",
+       "gericht": "Siedwurst, Älplermaccaroni, Apfelmus",
+       "preis": "CHF 14.50",
+       "rubrik": "Mittagsmenü"
+      },
+      {
+       "datum": "2026-12-03",
+       "gericht": "Hackbraten, Kartoffelstock, Gemüse",
+       "preis": "CHF 14.50",
+       "rubrik": "Mittagsmenü"
+      },
+      {
+       "datum": "2026-12-04",
+       "gericht": "Mix-Spiessli, Pommes Frites, Gemüse, Kräuterbutter",
+       "preis": "CHF 14.50",
+       "rubrik": "Mittagsmenü"
+      }
+     ],
      "woche": [],
-     "fehler": "Fehler beim Laden: HTTPSConnectionPool(host='gemsli-teufen.ch', port=443): Max retries exceeded with url: /essen-oeber-dgasse-take-away/ (Caused by NewConnectionError(\"HTTPSConnection(host='gemsli-teufen.ch', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable\"))"
+     "fehler": ""
     }
    ]
   },
@@ -181,15 +200,15 @@
     },
     {
      "id": "gemsli",
-     "name": "Gemsli",
-     "farbe": "#777",
-     "link": "",
-     "info": "",
-     "bild": "",
+     "name": "Gemsli Teufen",
+     "farbe": "#b5562f",
+     "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
+     "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
+     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2026/11/Bildschirmfoto-2026-11-29-um-15.56.16.png",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "Fehler beim Laden: HTTPSConnectionPool(host='gemsli-teufen.ch', port=443): Max retries exceeded with url: /essen-oeber-dgasse-take-away/ (Caused by NewConnectionError(\"HTTPSConnection(host='gemsli-teufen.ch', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable\"))"
+     "fehler": ""
     }
    ]
   }
