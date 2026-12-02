@@ -90,6 +90,8 @@ nav.tabs button{font-size:11px;padding:8px 0 9px}nav.tabs button svg{width:22px;
 .oevknoepfe .zweit{background:var(--card);color:var(--ink);font-size:15px}
 .hst{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-weight:600;color:var(--ink);
   background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;text-align:left}
+.con.ausweich{border:2px dashed #b5562f}
+.con .aw{font-size:12px;font-weight:700;color:#b5562f;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
 .con .conkopf{display:flex;justify-content:space-between;align-items:baseline}.con .zeit{font-size:19px}
 .sek{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;margin-top:10px;font-size:14.5px}
 .sek .line{margin-top:1px}.sek.fuss .line{background:transparent;color:var(--ink);font-size:15px}
@@ -154,6 +156,8 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
    Neue Module (z. B. Licht/Hausautomation) einfach hier ergänzen.
    ====================================================================== */
 const OEV_STATION = { id: "8589580", name: "St. Gallen, Guggeien" };
+// Ausweichziel, wenn (spät abends) kein Bus in nützlicher Zeit nach Guggeien fährt: von dort zu Fuss heim
+const OEV_AUSWEICH = { id: "8580689", name: "Neudorf/Rorschacher Str.", fussMin: 18 };
 // Abfuhrdaten Stadt St.Gallen (Open Data). Strasse bestimmt das Abfuhrgebiet (Guggeienhof = Gebiet H).
 const ABFALL = { strasse: "Guggeienhof", arten: ["Kehricht", "Papier", "Karton"] };   // gleiche Termine wie das ganze Gebiet H
 const WETTER_ORT = { lat: 47.437, lon: 9.398, name: "St. Gallen Ost" };
@@ -626,8 +630,8 @@ async function haltestellenInDerNaehe(anzahl) {
     .map(s => ({ id: s.id, name: s.name, distanz: s.distance }));
 }
 
-async function ladeVerbindungen(von) {
-  const p = new URLSearchParams({ from: von.id, to: OEV_STATION.id, limit: 4 });
+async function ladeVerbindungen(von, ziel = OEV_STATION) {
+  const p = new URLSearchParams({ from: von.id, to: ziel.id, limit: 4 });
   const j = await (await fetch("https://transport.opendata.ch/v1/connections?" + p)).json();
   return (j.connections || []).map(c => {
     const ab = tzZeit(c.from.departure), an = tzZeit(c.to.arrival);
@@ -642,6 +646,18 @@ async function ladeVerbindungen(von) {
   });
 }
 
+// Direkt nach Guggeien oder – wenn deutlich früher/sonst nichts fährt – bis Neudorf und zu Fuss weiter
+async function ladeHeimweg(von) {
+  const [g, n] = await Promise.all([ladeVerbindungen(von), ladeVerbindungen(von, OEV_AUSWEICH).catch(() => [])]);
+  g.forEach(v => { v.daheim = v.an; });
+  n.forEach(v => { v.daheim = new Date(v.an.getTime() + OEV_AUSWEICH.fussMin * 60000); v.ausweich = true; });
+  const ersteG = g.length ? Math.min(...g.map(v => v.daheim)) : Infinity;
+  const gBald = g.some(v => v.min <= 60);
+  const alt = n.filter(v => !v.teile.some(t => t.typ === "fahrt" && /guggeien/i.test(t.richtung || "")))   // Bus fährt ohnehin weiter nach Guggeien
+               .filter(v => !gBald || v.daheim <= ersteG - 10 * 60000);
+  return [...g, ...alt].sort((a, b) => a.daheim - b.daheim);
+}
+
 const distText = m => m == null ? "" : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
 
 function verbindungHtml(v) {
@@ -649,9 +665,10 @@ function verbindungHtml(v) {
     ? `<div class="sek"><span class="line">${esc(t.linie)}</span><div><b>${hhmm(t.ab)}</b> ${esc(t.von)}${t.kante ? ` <span class="muted">Kante ${esc(t.kante)}</span>` : ""}
        <div class="muted">→ ${hhmm(t.an)} ${esc(t.bis)} · Richtung ${esc(t.richtung)}</div></div></div>`
     : `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${t.min}′ zu Fuss → ${esc(t.bis)}</div></div>`).join("");
-  return `<div class="card con"><div class="conkopf"><b class="zeit">${hhmm(v.ab)}${v.delay > 0 ? ` <span class="late">+${v.delay}</span>` : ""} → ${hhmm(v.an)}</b>
+  const fuss = v.ausweich ? `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${OEV_AUSWEICH.fussMin}′ zu Fuss → Guggeien</div></div>` : "";
+  return `<div class="card con ${v.ausweich ? "ausweich" : ""}">${v.ausweich ? `<div class="aw">Alternative: bis ${esc(OEV_AUSWEICH.name)}, dann zu Fuss</div>` : ""}<div class="conkopf"><b class="zeit">${hhmm(v.ab)}${v.delay > 0 ? ` <span class="late">+${v.delay}</span>` : ""} → ${hhmm(v.an)}</b>
       <span class="muted">${v.min <= 0 ? "jetzt" : v.min + "′"}</span></div>
-    <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}</div>${wege}</div>`;
+    <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}${v.ausweich ? ` · zu Hause ca. ${hhmm(v.daheim)}` : ""}</div>${wege}${fuss}</div>`;
 }
 
 function oevStatus(laden) {
@@ -700,7 +717,7 @@ async function renderOev(el) {
     $("subtitle").textContent = `${oev.von.name} → Guggeien`;
     const laden = async () => {
       try {
-        const v = await ladeVerbindungen(oev.von);
+        const v = await ladeHeimweg(oev.von);
         el.innerHTML = knoepfe + (v.length ? v.map(verbindungHtml).join("") : '<div class="card"><p class="muted">Keine Verbindungen gefunden.</p></div>');
       } catch (e) { el.innerHTML = knoepfe + '<div class="card"><p class="err">Verbindungen konnten nicht geladen werden.</p></div>'; }
       binde(); oevStatus();
