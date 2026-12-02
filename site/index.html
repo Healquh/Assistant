@@ -728,11 +728,11 @@ async function ladeSchnellste(kandidaten) {
     if (gesehen.has(k)) return false; gesehen.add(k); return true; }).slice(0, 4);
 }
 
-// SBB-Link: app.sbbmobile.ch ist bei SBB Mobile als App-Link registriert → Android öffnet direkt die App
-// (Verbindungssuche von → nach, ab jetzt). Ohne App zeigt die Seite einen Link auf sbb.ch.
-// Format abgelesen von app.sbbmobile.ch (12/2026): /timetable?from=<Haltestellen-ID>&to=<ID>
+// SBB-Link: app.sbbmobile.ch ist bei SBB Mobile als App-Link registriert → Android öffnet direkt die App.
+// Laut SBB-Deep-Link-Doku erwarten from/to Haltestellen-NAMEN (keine IDs); ohne Zeit sucht die App ab jetzt.
 function sbbLink(von, ziel) {
-  return `https://app.sbbmobile.ch/timetable?from=${encodeURIComponent(von.id)}&to=${encodeURIComponent(ziel.id)}`;
+  const n = h => encodeURIComponent(h.name);
+  return `https://app.sbbmobile.ch/timetable?from=${n(von)}&to=${n(ziel)}`;
 }
 
 const distText = m => m == null ? "" : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
