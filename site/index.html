@@ -125,7 +125,11 @@ body.heute header{padding-top:calc(10px + env(safe-area-inset-top));padding-bott
 .abx{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px}
 .abx.bald{border:2px solid var(--c);border-left-width:4px;background:color-mix(in srgb,var(--c) 18%,var(--card))}
 .weitere{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.weitere span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}
+.weitere a{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}
+a.kal{color:inherit;text-decoration:none;cursor:pointer}
+.weitere a.kal{color:var(--mut)}
+.abf a.gross{display:block}.kalic{font-size:15px;vertical-align:2px}
+.kalhint{margin-top:6px}
 .abrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);border-radius:8px}
 .abrow:last-child{border-bottom:0}
 .abrow .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
@@ -335,11 +339,25 @@ async function renderAbfall(el) {
     const bald = /heute|morgen/.test(relTag(n.tag));
     return `<div class="card abf ${bald ? "bald" : ""}" style="--c:${ABFALL_FARBE[art]}">
       <div class="n"><span class="pill">${art}</span>${bald ? `<span class="hinweis">${relTag(n.tag)}!</span>` : ""}</div>
-      <div class="gross">${n.tag.toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" })}</div>
+      <a class="gross kal" ${kalAttr(art, n.tag)}>${n.tag.toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" })} <span class="kalic">📅</span></a>
       <div class="muted">${relTag(n.tag)} · ab 07:00 bereitstellen</div>
-      <div class="weitere">${rest.slice(0, 5).map(x => `<span>${kurzDatum(x.tag)}</span>`).join("")}</div></div>`;
-  }).join("") + `<p class="muted" style="margin:4px 4px 0">Quelle: Open Data Stadt St.Gallen</p>`;
+      <div class="weitere">${rest.slice(0, 5).map(x => `<a class="kal" ${kalAttr(art, x.tag)}>${kurzDatum(x.tag)}</a>`).join("")}</div></div>`;
+  }).join("") + `<p class="muted" style="margin:4px 4px 0">📅 Datum antippen: Erinnerung am Vorabend ${ERINNERUNG_STUNDE}:00 im Google Kalender<br>Quelle: Open Data Stadt St.Gallen</p>`;
 }
+
+// Erinnerung im Google Kalender: Termin am Vorabend um ERINNERUNG_STUNDE (15 Min.), Formular vorausgefüllt –
+// man bestätigt nur noch mit Speichern. (Farbe lässt sich per Link nicht vorgeben.)
+const ERINNERUNG_STUNDE = 19;
+function kalenderLink(art, tag) {
+  const start = new Date(tag); start.setDate(start.getDate() - 1); start.setHours(ERINNERUNG_STUNDE, 0, 0, 0);
+  const ende = new Date(start.getTime() + 15 * 60000);
+  const utc = d => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");   // 20261203T180000Z
+  const datum = new Date(tag).toLocaleDateString("de-CH", { weekday: "long", day: "numeric", month: "long" });
+  return "https://calendar.google.com/calendar/render?" + new URLSearchParams({
+    action: "TEMPLATE", text: `${art} rausstellen`, dates: `${utc(start)}/${utc(ende)}`, ctz: "Europe/Zurich",
+    details: `Abfuhr ${art} am ${datum} – ab 07:00 bereitstellen.` });
+}
+const kalAttr = (art, tag) => `href="${esc(kalenderLink(art, tag))}" target="_blank" rel="noopener" title="Erinnerung am Vorabend ${ERINNERUNG_STUNDE}:00 im Google Kalender"`;
 
 // Termin gilt bis ABFALL.bisStunde am Abfuhrtag, danach zählt der nächste
 const abfuhrOffen = x => { const ende = new Date(x.tag); ende.setHours(ABFALL.bisStunde, 0, 0, 0); return Date.now() < ende.getTime(); };
@@ -350,9 +368,9 @@ function abfallKachel(liste) {
       const n = liste.find(x => x.art === art && abfuhrOffen(x));
       if (!n) return "";
       const r = relTag(n.tag), bald = r === "heute" || r === "morgen";
-      return `<div class="abx ${bald ? "bald" : ""}" style="--c:${ABFALL_FARBE[art]}"><span class="pill">${art}</span>
-        <b>${kurzDatum(n.tag)}</b><span class="t">${r}</span></div>`;
-    }).join("") + "</div></div>";
+      return `<a class="abx kal ${bald ? "bald" : ""}" style="--c:${ABFALL_FARBE[art]}" ${kalAttr(art, n.tag)}><span class="pill">${art}</span>
+        <b>${kurzDatum(n.tag)}</b><span class="t">${r}</span></a>`;
+    }).join("") + `</div><div class="muted kalhint">📅 Tippen: Erinnerung am Vorabend ${ERINNERUNG_STUNDE}:00</div></div>`;
 }
 
 /* ============================ Wetter ============================ */
