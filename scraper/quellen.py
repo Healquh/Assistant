@@ -149,13 +149,29 @@ def lade_gemsli(montag: dt.date) -> QuellenErgebnis:
     if not shutil.which("tesseract"):
         r.fehler = "Keine Texterkennung verfügbar – siehe Originalbild."
         return r
+    gelesen = False
     for url in bilder[:4]:
         eintraege = _gemsli_lesen(_ocr(url), montag)
-        if eintraege:
+        if not eintraege:
+            continue
+        gelesen = True
+        if _passt_zur_woche(eintraege, montag):
             r.bild, r.eintraege = url, eintraege
             return r
-    r.fehler = "Menübild konnte nicht automatisch gelesen werden – siehe Bild."
+    if gelesen:   # Menübilder lesbar, aber für eine andere Woche -> diese Woche nichts anzeigen
+        r.bild = ""
+        r.fehler = "Für diese Woche ist noch kein Menü online."
+    else:
+        r.fehler = "Menübild konnte nicht automatisch gelesen werden – siehe Bild."
     return r
+
+
+def _passt_zur_woche(eintraege: list[Eintrag], montag: dt.date) -> bool:
+    """Mehrheit der Tage liegt in der Woche ab montag.
+    (Mehrheit statt "irgendeiner", weil unlesbare Daten in _gemsli_lesen auf die gesuchte Woche fallen.)"""
+    von, bis = montag.isoformat(), (montag + dt.timedelta(days=6)).isoformat()
+    drin = sum(von <= e.datum <= bis for e in eintraege)
+    return drin * 2 > len(eintraege)
 
 
 def _gemsli_lesen(text: str, montag: dt.date) -> list[Eintrag]:

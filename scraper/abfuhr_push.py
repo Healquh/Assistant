@@ -3,9 +3,9 @@
 Schickt am Vorabend eine Push-Meldung, wenn am nächsten Tag Kehricht, Papier oder Karton abgeholt wird.
 Versand über ntfy (https://ntfy.sh, kostenlose App für Android/iOS).
 
-Umgebungsvariablen (als GitHub-Secrets hinterlegt):
-  NTFY_TOPIC   geheimer Kanalname, den du in der ntfy-App abonnierst (Pflicht)
-  ABFALL_STRASSE  Strasse für das Abfuhrgebiet (Standard: Guggeienhof)
+Umgebungsvariablen (auf GitHub hinterlegt):
+  NTFY_TOPIC   geheimer Kanalname, den du in der ntfy-App abonnierst (Pflicht, Secret)
+  ABFALL_STRASSE  Strasse für das Abfuhrgebiet (optional, Variable; Standard: Guggeienhof)
   TEST=1       sendet in jedem Fall eine Meldung mit der nächsten Abfuhr (zum Ausprobieren)
 """
 import datetime as dt

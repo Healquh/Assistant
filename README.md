@@ -32,7 +32,7 @@ verwendet, wenn „Nach Hause“ oder „Haltestelle wechseln“ gedrückt wird.
 
 ## Anpassen (in `site/index.html`, ganz oben im Skript)
 * `OEV_STATION` – Heim-Haltestelle, `OEV_AUSWEICH` – Ausweichziel und Fussweg in Minuten
-* `ABFALL` – Strasse für das Abfuhrgebiet
+* `ABFALL` – Strasse für das Abfuhrgebiet, `bisStunde` – bis wann der heutige Termin angezeigt wird (15 Uhr)
 * `WETTER_ORT` – Koordinaten für die Wettervorhersage
 * `MODULE` – Reiter (neue einfach ergänzen)
 
@@ -45,4 +45,13 @@ Test: `gh workflow run abfuhr-push.yml`.
 pip install -r requirements.txt     # zusätzlich: sudo apt install tesseract-ocr tesseract-ocr-deu
 python scraper/build_data.py
 python -m http.server -d site 8000  # → http://localhost:8000
+```
+
+## Automatische Tests
+`tests/` prüft die Menü-Auslese (Gemsli-Texterkennung, Berit-PDF-Spalten, Datumslogik inkl. Jahreswechsel),
+die Abfuhr-Erinnerung und das Erzeugen von `menus.json` – ohne Internet und ohne echten Push.
+Die Tests laufen auf GitHub vor jedem Veröffentlichen; schlägt einer fehl, bleibt die App auf dem letzten Stand.
+```
+pip install -r requirements-dev.txt
+python -m pytest
 ```

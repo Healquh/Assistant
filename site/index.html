@@ -166,7 +166,8 @@ const OEV_STATION = { id: "8589580", name: "St. Gallen, Guggeien" };
 const OEV_STADT = { id: "8574095", name: "St. Gallen, Bahnhof" };
 const OEV_AUSWEICH = { id: "8580689", name: "Neudorf/Rorschacher Str.", fussMin: 18 };
 // Abfuhrdaten Stadt St.Gallen (Open Data). Strasse bestimmt das Abfuhrgebiet (Guggeienhof = Gebiet H).
-const ABFALL = { strasse: "Guggeienhof", arten: ["Kehricht", "Papier", "Karton"] };   // gleiche Termine wie das ganze Gebiet H
+// bisStunde: Abholung zwischen 07:00 und 14:00 – bis 15:00 bleibt der heutige Termin stehen, danach der nächste
+const ABFALL = { strasse: "Guggeienhof", arten: ["Kehricht", "Papier", "Karton"], bisStunde: 15 };   // gleiche Termine wie das ganze Gebiet H
 const WETTER_ORT = { lat: 47.437, lon: 9.398, name: "St. Gallen Ost" };
 const ODS = "https://daten.stadt.sg.ch/api/explore/v2.1/catalog/datasets/";
 const odsQuery = async (ds, p) => (await (await fetch(ODS + ds + "/records?" + new URLSearchParams(p))).json()).results || [];
@@ -218,6 +219,8 @@ document.addEventListener("click", e => { const a = e.target.closest("[data-goto
 
 let timer = null;
 function stopTimer() { clearInterval(timer); timer = null; }
+// Nach dem Laden nur in die Kopfzeile schreiben, wenn der Reiter noch offen ist (sonst überschreibt er einen anderen)
+const istAktiv = id => aktiv && aktiv.id === id;
 
 /* ============================ Daten ============================ */
 let menuDaten = null, wochenIndex = null, infoOffen = false;
@@ -326,7 +329,7 @@ async function renderAbfall(el) {
   try { liste = await ladeAbfall(); }
   catch (e) { el.innerHTML = '<p class="err">Abfuhrdaten konnten nicht geladen werden. Bist du online?</p>'; return; }
   el.innerHTML = ABFALL.arten.map(art => {
-    const t = liste.filter(x => x.art === art);
+    const t = liste.filter(x => x.art === art && abfuhrOffen(x));
     if (!t.length) return `<div class="card abf" style="--c:${ABFALL_FARBE[art]}"><div class="n">${art}</div><div class="none">Keine Termine gefunden.</div></div>`;
     const [n, ...rest] = t;
     const bald = /heute|morgen/.test(relTag(n.tag));
@@ -338,10 +341,13 @@ async function renderAbfall(el) {
   }).join("") + `<p class="muted" style="margin:4px 4px 0">Quelle: Open Data Stadt St.Gallen</p>`;
 }
 
+// Termin gilt bis ABFALL.bisStunde am Abfuhrtag, danach zählt der nächste
+const abfuhrOffen = x => { const ende = new Date(x.tag); ende.setHours(ABFALL.bisStunde, 0, 0, 0); return Date.now() < ende.getTime(); };
+
 function abfallKachel(liste) {
   return `<div class="card"><div class="ch"><h2>Nächste Abfuhr</h2><a href="#abfall" data-goto="abfall">Alle →</a></div><div class="abliste">` +
     ABFALL.arten.map(art => {
-      const n = liste.find(x => x.art === art);
+      const n = liste.find(x => x.art === art && abfuhrOffen(x));
       if (!n) return "";
       const r = relTag(n.tag), bald = r === "heute" || r === "morgen";
       return `<div class="abx ${bald ? "bald" : ""}" style="--c:${ABFALL_FARBE[art]}"><span class="pill">${art}</span>
@@ -482,7 +488,8 @@ const newsDatum = d => {
   const n = Math.round((h - t) / 86400000);
   return n === 0 ? "heute, " + hhmm(d) : n === 1 ? "gestern, " + hhmm(d) : d.toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "short" });
 };
-const sichereUrl = u => (/^https:\/\//.test(u || "") ? u : "#");
+const istHttps = u => /^https:\/\//i.test(u || "");
+const sichereUrl = u => (istHttps(u) ? u : "#");
 
 function newsItem(x, mitBild) {
   return `<a class="news" href="${esc(sichereUrl(x.link))}" target="_blank" rel="noopener" style="--c:${x.quelle.farbe}">
@@ -497,7 +504,7 @@ async function renderNews(el) {
   try { d = await ladeNews(); }
   catch (e) { el.innerHTML = '<p class="err">Mitteilungen konnten nicht geladen werden. Bist du online?</p>'; return; }
   const n = NEWS.find(x => x.id === newsFilter);
-  $("subtitle").textContent = "Medienmitteilungen · " + n.name;
+  if (istAktiv("news")) $("subtitle").textContent = "Medienmitteilungen · " + n.name;
   el.innerHTML = '<div class="chips">' + NEWS.map(x => `<button class="chip ${x.id === newsFilter ? "on" : ""}" data-n="${x.id}">${esc(x.name)}</button>`).join("") + "</div>" +
     '<div class="card nlist">' + (d[n.id].map(x => newsItem(x, true)).join("") || '<p class="muted">Keine Mitteilungen.</p>') + "</div>" +
     '<p class="muted" style="margin:4px 4px 0">Quelle: Open Data Stadt St.Gallen · Tippen öffnet die Mitteilung</p>';
@@ -532,7 +539,7 @@ async function renderHeute(el) {
       $("h-sbb").innerHTML = n ? `<a class="sbbmini" href="${esc(sbbLink(OEV_STATION, OEV_STADT))}" target="_blank" rel="noopener">SBB ↗</a>` : "";
     }
     catch (e) { $("h-oev").innerHTML = '<p class="err">Abfahrten nicht verfügbar. Bist du online?</p>'; }
-    $("status").textContent = "↻ " + hhmm(new Date());
+    if (istAktiv("heute")) $("status").textContent = "↻ " + hhmm(new Date());
   };
   stopTimer();
   oevLaden();
@@ -574,9 +581,12 @@ async function renderMenus(el) {
   const woche = wochen[Math.min(wochenIndex, wochen.length - 1)];
   const montag = parseISO(woche.montag);
   const sonntag = new Date(montag); sonntag.setDate(montag.getDate() + 6);
-  $("subtitle").textContent = `${montag.toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit"})} – ${sonntag.toLocaleDateString("de-CH")}`;
-  const akt = new Date(menuDaten.aktualisiert);
-  $("status").textContent = "Stand " + akt.toLocaleString("de-CH", {weekday:"short", hour:"2-digit", minute:"2-digit"});
+  const offen = istAktiv("menus");
+  if (offen) {
+    $("subtitle").textContent = `${montag.toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit"})} – ${sonntag.toLocaleDateString("de-CH")}`;
+    const akt = new Date(menuDaten.aktualisiert);
+    $("status").textContent = "Stand " + akt.toLocaleString("de-CH", {weekday:"short", hour:"2-digit", minute:"2-digit"});
+  }
 
   let h = "";
   if (wochen.length > 1) {
@@ -597,19 +607,20 @@ async function renderMenus(el) {
   }
   h += `<details class="info"${infoOffen ? " open" : ""}><summary>Infos, Originale &amp; Bestellung</summary>`;
   for (const q of woche.quellen) {
-    const links = [q.link && `<a href="${esc(q.link)}" target="_blank" rel="noopener">Website</a>`,
-                   q.dokument && `<a href="${esc(q.dokument)}" target="_blank" rel="noopener">Menü-PDF</a>`,
-                   q.bild && `<a href="${esc(q.bild)}" target="_blank" rel="noopener">Menübild</a>`].filter(Boolean).join(" · ");
+    // Links stammen teils von fremden Webseiten (Menübild) -> nur https-Adressen übernehmen
+    const link = (u, text) => istHttps(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${text}</a>` : "";
+    const links = [link(q.link, "Website"), link(q.dokument, "Menü-PDF"), link(q.bild, "Menübild")].filter(Boolean).join(" · ");
     const tel = TELEFON[q.id];
     h += `<div class="card s" style="--c:${q.farbe}"><h3>${esc(q.name)}</h3>
       ${q.info ? `<p>${esc(q.info)}</p>` : ""}${tel ? `<p><a href="${telHref(tel)}">📞 ${tel} anrufen</a></p>` : ""}
       ${q.fehler ? `<p class="err">${esc(q.fehler)}</p>` : ""}<p>${links}</p>
-      ${q.bild ? `<img loading="lazy" src="${esc(q.bild)}" alt="Menü ${esc(q.name)}">` : ""}</div>`;
+      ${istHttps(q.bild) ? `<img loading="lazy" src="${esc(q.bild)}" alt="Menü ${esc(q.name)}">` : ""}</div>`;
   }
   h += "</details>";
   el.innerHTML = h;
   el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { wochenIndex = +b.dataset.w; renderMenus(el); });
   el.querySelector("details.info").ontoggle = e => { infoOffen = e.target.open; };
+  if (!offen) return;
   masse();
   const t = el.querySelector(".day.today");
   if (t) t.scrollIntoView({ block: "start", behavior: "instant" });
