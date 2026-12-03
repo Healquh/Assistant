@@ -692,7 +692,10 @@ async function ladeVerbindungen(von, ziel = OEV_STATION, ab = null, limit = 4) {
           ab: tzZeit(x.departure.departure), von: x.departure.station.name, an: tzZeit(x.arrival.arrival), bis: x.arrival.station.name,
           kante: x.departure.platform }
       : { typ: "fuss", min: Math.max(1, Math.round(((x.walk && x.walk.duration) || 0) / 60)), bis: x.arrival.station.name });
-    return { ab, an, delay, dauer: Math.round((an - ab) / 60000), umstiege: c.transfers || 0, teile, von, ziel,
+    // Einstieg = Abfahrtshaltestelle der ersten echten Fahrt (die Verbindung kann mit einem Fussweg beginnen)
+    const erste = (c.sections || []).find(x => x.journey);
+    const einstieg = erste ? { id: erste.departure.station.id, name: erste.departure.station.name } : von;
+    return { ab, an, delay, dauer: Math.round((an - ab) / 60000), umstiege: c.transfers || 0, teile, von, ziel, einstieg,
              min: Math.round((ab.getTime() + delay * 60000 - Date.now()) / 60000) };
   });
 }
@@ -715,11 +718,15 @@ const fussZu = m => Math.ceil(((m || 0) * 1.3) / 75) + 1;
 // Schnellste Route: von allen Haltestellen im Umkreis (max. 8, bis 1.5 km) die früheste Ankunft zu Hause
 async function ladeSchnellste(kandidaten) {
   const nah = kandidaten.filter(h => (h.distanz || 0) <= 1500).slice(0, 8);
+  const nahIds = new Set(nah.map(h => String(h.id)));
   const res = await Promise.all(nah.map(async h => {
     const fuss = fussZu(h.distanz);
     const ab = new Date(Date.now() + fuss * 60000);
     const v = await ladeHeimweg(h, ab, 2).catch(() => []);
-    return v.filter(x => x.ab.getTime() + x.delay * 60000 >= ab.getTime() - 30000)
+    // Beginnt die Verbindung mit einem Fussweg zu einer anderen Haltestelle der Liste, wird sie dort direkt
+    // gefunden (mit dem kürzeren Weg) – hier also weglassen
+    return v.filter(x => x.einstieg.id === h.id || !nahIds.has(String(x.einstieg.id)))
+            .filter(x => x.ab.getTime() + x.delay * 60000 >= ab.getTime() - 30000)
             .map(x => Object.assign(x, { start: h, fussStart: fuss }));
   }));
   const alle = res.flat().sort((a, b) => (a.daheim - b.daheim) || (a.fussStart - b.fussStart));
@@ -747,7 +754,7 @@ function verbindungHtml(v) {
   return `<div class="card con ${v.ausweich ? "ausweich" : ""}">${v.ausweich ? `<div class="aw">Alternative: bis ${esc(OEV_AUSWEICH.name)}, dann zu Fuss</div>` : ""}<div class="conkopf"><b class="zeit">${hhmm(v.ab)}${v.delay > 0 ? ` <span class="late">+${v.delay}</span>` : ""} → ${hhmm(v.an)}</b>
       <span class="muted">${v.min <= 0 ? "jetzt" : v.min + "′"}</span></div>
     <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}${v.ausweich || v.start ? ` · zu Hause ca. ${hhmm(v.daheim)}` : ""}</div>${startFuss}${wege}${fuss}
-    <a class="sbb" href="${esc(sbbLink(v.von, v.ziel))}" target="_blank" rel="noopener">In SBB öffnen ↗</a></div>`;
+    <a class="sbb" href="${esc(sbbLink(v.einstieg || v.von, v.ziel))}" target="_blank" rel="noopener">In SBB öffnen ↗</a></div>`;
 }
 
 function oevStatus(laden) {
