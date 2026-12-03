@@ -130,6 +130,8 @@ a.kal{color:inherit;text-decoration:none;cursor:pointer}
 .weitere a.kal{color:var(--mut)}
 .abf a.gross{display:block}.kalic{font-size:15px;vertical-align:2px}
 .kalhint{margin-top:6px}
+.card.regen{display:block;color:var(--ink);text-decoration:none;font-weight:600;background:color-mix(in srgb,#2f6fb0 14%,var(--card));border-color:#2f6fb0}
+.mfehler{border-left:4px solid var(--c);font-size:14px}.mfehler b{color:var(--c)}
 .abrow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);border-radius:8px}
 .abrow:last-child{border-bottom:0}
 .abrow .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
@@ -276,6 +278,13 @@ function hitsHtml(woche) {
   return h;
 }
 
+// Probleme beim Auslesen direkt beim Menü zeigen (Fehler, oder: alte Menüs behalten, weil neue nicht abrufbar)
+function quellenHinweise(woche, kurz = false) {
+  return woche.quellen.filter(q => q.fehler || q.hinweis).map(q => kurz
+    ? `<div class="muted" style="margin-top:6px">⚠️ ${esc(q.name)}: ${esc(q.hinweis || q.fehler)}</div>`
+    : `<div class="card mfehler" style="--c:${q.farbe}">⚠️ <b>${esc(q.name)}:</b> ${esc(q.hinweis || q.fehler)}</div>`).join("");
+}
+
 // Öffentliche Telefonnummern der Anbieter (für Reservation/Bestellung)
 const TELEFON = { berit: "071 335 06 31", gemsli: "071 333 11 44" };
 const telHref = nr => "tel:" + nr.replace(/[^\d+]/g, "");
@@ -388,7 +397,8 @@ async function ladeVorhersage() {
   if (wetterCache && Date.now() - wetterCache.t < 10 * 60000) return wetterCache.d;
   const p = new URLSearchParams({ latitude: WETTER_ORT.lat, longitude: WETTER_ORT.lon, timezone: "Europe/Zurich", forecast_days: 6,
     current: "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation,is_day",
-    hourly: "temperature_2m,precipitation_probability,weather_code",
+    hourly: "temperature_2m,precipitation_probability,weather_code,snowfall",
+    minutely_15: "precipitation,snowfall", forecast_minutely_15: 12,   // nächste 3 Std. in 15-Min.-Schritten (Regenhinweis)
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset" });
   const d = await (await fetch("https://api.open-meteo.com/v1/forecast?" + p)).json();
   if (!d.current || !d.daily || !d.hourly) throw new Error(d.reason || "Wetterdaten unvollständig");
@@ -469,6 +479,47 @@ async function renderWetter(el) {
   }).catch(() => { $("w-station").innerHTML = '<p class="err">Messwerte der Wetterstation nicht verfügbar.</p>'; });
 }
 
+// Regen-/Schneehinweis für die Startseite: aus der 15-Min.-Vorhersage der nächsten 2 Stunden
+const NASS_MM = 0.1;   // ab dieser Menge pro 15 Min. gilt es als Niederschlag
+function niederschlagHinweis(v) {
+  const m = v.minutely_15;
+  if (!m || !m.time) return "";
+  const jetzt = Date.now(), grenze = jetzt + 2 * 3600000;
+  const slots = m.time.map((t, i) => ({ t: new Date(t), mm: m.precipitation[i] || 0, schnee: (m.snowfall[i] || 0) > 0 }))
+    .filter(s => s.t.getTime() + 15 * 60000 > jetzt && s.t.getTime() <= grenze);
+  if (!slots.length) return "";
+  const nass = s => s.mm >= NASS_MM || s.schnee;
+  const art = s => s.schnee ? ["🌨", "Schnee"] : ["🌧", "Regen"];
+  if (nass(slots[0])) {                                    // es regnet/schneit jetzt
+    const [ic, wort] = art(slots[0]);
+    const trocken = slots.find(s => !nass(s));
+    return `${ic} ${wort} jetzt` + (trocken ? ` – trocken ab ca. ${hhmm(trocken.t)}` : " – hält noch an");
+  }
+  const erster = slots.find(nass);
+  if (!erster) return "";
+  const [ic, wort] = art(erster);
+  return `${ic} ${wort} ab ca. ${hhmm(erster.t)}`;
+}
+
+// Schnee-Vorwarnung über SCHNEE_STD Stunden (z. B. abends: kommt in der Nacht Schnee? -> früher aufstehen)
+const SCHNEE_STD = 18, SCHNEE_CM = 0.2;   // ab dieser Gesamtmenge (cm) wird gewarnt
+function schneeVorschau(v) {
+  const h = v.hourly;
+  if (!h || !h.snowfall) return "";
+  const jetzt = Date.now(), grenze = jetzt + SCHNEE_STD * 3600000;
+  // Open-Meteo: der Stundenwert gilt für die Stunde VOR dem Zeitstempel (Wert um 03:00 = Schnee 02:00–03:00)
+  const std = h.time.map((t, i) => ({ von: new Date(new Date(t).getTime() - 3600000), bis: new Date(t), cm: h.snowfall[i] || 0 }))
+    .filter(s => s.bis.getTime() > jetzt && s.von.getTime() < grenze && s.cm > 0);
+  const summe = std.reduce((a, s) => a + s.cm, 0);
+  if (summe < SCHNEE_CM) return "";
+  const ab = std[0].von, bis = std[std.length - 1].bis;
+  const tag = d => { const n = Math.round((new Date(d).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000);
+                     return n === 0 ? "heute" : n === 1 ? "morgen" : d.toLocaleDateString("de-CH", { weekday: "short" }); };
+  const menge = summe < 1 ? "wenig" : `ca. ${Math.round(summe)} cm`;
+  const start = ab.getTime() <= jetzt ? "jetzt" : `${tag(ab)} ab ca. ${hhmm(ab)}`;
+  return `❄️ Schnee ${start} – ${menge} bis ${tag(bis) === tag(ab) ? "" : tag(bis) + " "}${hhmm(bis)}`;
+}
+
 function wetterHeader(v) {
   const c = v.current, [ic] = wc(c.weather_code);
   return `<span class="ic">${ic}</span><span><b>${rund(c.temperature_2m)}°</b>
@@ -542,6 +593,7 @@ async function renderHeute(el) {
   $("subtitle").textContent = "Heute";
   if (!el.querySelector("#h-oev")) {
     el.innerHTML = `
+      <div id="h-regen"></div>
       <div class="card"><div class="ch"><h2>Bus ab ${esc(OEV_STATION.name.split(", ").pop())}</h2>
         <span class="chr"><span id="h-sbb"></span><a href="#oev" data-goto="oev">Alle →</a></span></div>
         <div id="h-oev"><p class="muted">Lade …</p></div></div>
@@ -564,7 +616,14 @@ async function renderHeute(el) {
   timer = setInterval(oevLaden, 30000);
 
   ladeAbfall().then(l => { $("h-abfall").innerHTML = abfallKachel(l); }).catch(() => {});
-  ladeVorhersage().then(v => { if (aktiv && aktiv.id === "heute") $("hwetter").innerHTML = wetterHeader(v); }).catch(() => {});
+  ladeVorhersage().then(v => {
+    if (istAktiv("heute")) $("hwetter").innerHTML = wetterHeader(v);
+    const kurz = niederschlagHinweis(v), schnee = schneeVorschau(v);
+    // Schnee-Vorschau zusätzlich, ausser der Kurzhinweis meldet den Schnee schon (dann reicht der genauere)
+    const zeilen = [kurz, kurz.includes("Schnee") ? "" : schnee].filter(Boolean);
+    $("h-regen").innerHTML = zeilen.length
+      ? `<a class="card regen" href="#wetter" data-goto="wetter">${zeilen.map(esc).join("<br>")}</a>` : "";
+  }).catch(() => {});
   ladeNews().then(d => { $("h-news").innerHTML = newsKachel(d); }).catch(() => {});
   try {
     const daten = await ladeMenus();
@@ -579,7 +638,7 @@ async function renderHeute(el) {
     const inhalt = hit + tagInhalt(woche, di, true);
     $("h-menu").innerHTML = `
       <div class="card day today"><div class="ch"><h2>Mittagsmenüs heute</h2><a href="#menus" data-goto="menus">Ganze Woche →</a></div>
-        ${inhalt || '<div class="none">Heute kein Mittagsmenü.</div>'}</div>`;
+        ${inhalt || '<div class="none">Heute kein Mittagsmenü.</div>'}${quellenHinweise(woche, true)}</div>`;
   } catch (e) {
     $("h-menu").innerHTML = '<p class="err">Menüs konnten nicht geladen werden. Bist du online?</p>';
   }
@@ -613,6 +672,7 @@ async function renderMenus(el) {
   }
   const hits = hitsHtml(woche);
   if (hits) h += `<div class="stick">${hits}</div>`;
+  h += quellenHinweise(woche);
   const daten = new Set(woche.quellen.flatMap(q => q.eintraege.map(e => e.datum)));
   const tage = [...daten].some(d => parseISO(d).getDay() % 6 === 0) ? 7 : 5;
   for (let i = 0; i < tage; i++) {

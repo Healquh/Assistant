@@ -58,6 +58,7 @@ def test_bisherige_menues_bleiben_wenn_nichts_neues(monkeypatch, tmp_path):
     w1, w2 = json.loads(ziel.read_text(encoding="utf-8"))["wochen"]
     assert w1["quellen"][0]["eintraege"] == [alt_gericht]    # behalten
     assert w1["quellen"][0]["fehler"] == ""
+    assert "Zeitüberschreitung" in w1["quellen"][0]["hinweis"]   # in der App sichtbar
     assert w2["quellen"][0]["eintraege"] == []                # nächste Woche: nichts Altes vorhanden
     assert w2["quellen"][0]["fehler"].startswith("Fehler beim Laden")
 

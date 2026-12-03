@@ -43,7 +43,12 @@ def main():
             vorher = alt.get((m.isoformat(), d["id"]))
             if not d["eintraege"] and not d["woche"] and vorher and (vorher.get("eintraege") or vorher.get("woche")):
                 print(f"{m}  {d['name']:16} nichts Neues ({d['fehler'] or 'leer'}) – bisherige Menüs behalten")
-                d = vorher
+                grund = d["fehler"]
+                d = dict(vorher)
+                if grund:   # in der App sichtbar: Menü ist vom letzten erfolgreichen Abruf
+                    d["hinweis"] = f"Konnte nicht aktualisiert werden ({grund}) – angezeigt wird der letzte bekannte Stand."
+            else:
+                d.pop("hinweis", None)
             daten.append(d)
         wochen.append({"montag": m.isoformat(), "quellen": daten})
         for q in daten:
