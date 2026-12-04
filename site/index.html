@@ -211,6 +211,9 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-$
 const parseISO = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
 const hhmm = d => d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
 const $ = id => document.getElementById(id);
+// Minuten anzeigen: "45′", ab 60 als "1h 05′"
+const dauerText = m => m < 60 ? `${m}′` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}′`;
+const minText = m => (m <= 0 ? "jetzt" : dauerText(m));   // Zeit bis zur Abfahrt
 const tzZeit = s => new Date(String(s).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));   // "+0100" -> "+01:00"
 
 const ICONS = {
@@ -297,7 +300,7 @@ function abfahrtenHtml(rows) {
     <div class="dep"><span class="line">${esc(x.linie)}</span>
       <div><div class="dest">${esc(x.ziel)}</div>${x.gleis ? `<div class="muted">Kante ${esc(x.gleis)}</div>` : ""}</div>
       <div class="when"><b>${hhmm(x.plan)}</b>${x.delay > 0 ? ` <span class="late">+${x.delay}</span>` : ""}
-        <span class="t">${x.min <= 0 ? "jetzt" : x.min + "′"}</span></div>
+        <span class="t">${minText(x.min)}</span></div>
     </div>`).join("");
 }
 
@@ -879,11 +882,11 @@ function verbindungHtml(v) {
   const wege = v.teile.map(t => t.typ === "fahrt"
     ? `<div class="sek"><span class="line">${esc(t.linie)}</span><div><b>${hhmm(t.ab)}</b> ${esc(t.von)}${t.kante ? ` <span class="muted">Kante ${esc(t.kante)}</span>` : ""}
        <div class="muted">→ ${hhmm(t.an)} ${esc(t.bis)} · Richtung ${esc(t.richtung)}</div></div></div>`
-    : `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${t.min}′ zu Fuss → ${esc(t.bis)}</div></div>`).join("");
+    : `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${dauerText(t.min)} zu Fuss → ${esc(t.bis)}</div></div>`).join("");
   const startFuss = v.start ? `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${v.fussStart}′ zu Fuss zur Haltestelle <b>${esc(v.start.name)}</b> (${distText(v.start.distanz)})</div></div>` : "";
   const fuss = v.ausweich ? `<div class="sek fuss"><span class="line">🚶</span><div class="muted">${OEV_AUSWEICH.fussMin}′ zu Fuss → Guggeien</div></div>` : "";
   return `<div class="card con ${v.ausweich ? "ausweich" : ""}">${v.ausweich ? `<div class="aw">Alternative: bis ${esc(OEV_AUSWEICH.name)}, dann zu Fuss</div>` : ""}<div class="conkopf"><b class="zeit">${hhmm(v.ab)}${v.delay > 0 ? ` <span class="late">+${v.delay}</span>` : ""} → ${hhmm(v.an)}</b>
-      <span class="muted">${v.min <= 0 ? "jetzt" : v.min + "′"}</span></div>
+      <span class="muted">${minText(v.min)}</span></div>
     <div class="muted">${v.dauer} Min. · ${v.umstiege ? v.umstiege + " Umstieg" + (v.umstiege > 1 ? "e" : "") : "direkt"}${v.ausweich || v.start ? ` · zu Hause ca. ${hhmm(v.daheim)}` : ""}</div>${startFuss}${wege}${fuss}
     <a class="sbb" href="${esc(sbbLink(v.einstieg || v.von, v.ziel))}" target="_blank" rel="noopener">In SBB öffnen ↗</a></div>`;
 }
