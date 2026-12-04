@@ -176,7 +176,35 @@ const OEV_AUSWEICH = { id: "8580689", name: "Neudorf/Rorschacher Str.", fussMin:
 const ABFALL = { strasse: "Guggeienhof", arten: ["Kehricht", "Papier", "Karton"], bisStunde: 15 };   // gleiche Termine wie das ganze Gebiet H
 const WETTER_ORT = { lat: 47.437, lon: 9.398, name: "St. Gallen Ost" };
 const ODS = "https://daten.stadt.sg.ch/api/explore/v2.1/catalog/datasets/";
-const odsQuery = async (ds, p) => (await (await fetch(ODS + ds + "/records?" + new URLSearchParams(p))).json()).results || [];
+/* ---- Laden mit Zeitlimit und Zwischenspeicher (schlechter/kein Empfang) ----
+   holeJson bricht nach ZEITLIMIT ab, statt endlos zu laden. Mit "merken" wird die letzte erfolgreiche Antwort
+   auf dem Handy gespeichert und bei Fehler zurückgegeben – dann mit .offline = Zeitpunkt dieser Antwort. */
+const ZEITLIMIT = 8000;
+async function holeJson(url, { merken, timeout = ZEITLIMIT, ...opt } = {}) {
+  const abbruch = new AbortController(), t = setTimeout(() => abbruch.abort(), timeout);
+  try {
+    const r = await fetch(url, { ...opt, signal: abbruch.signal });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    if (merken) try { localStorage.setItem("c:" + merken, JSON.stringify({ t: Date.now(), j })); } catch (e) {}
+    return j;
+  } catch (e) {
+    const alt = merken && gemerkt(merken);
+    if (!alt) throw e;
+    return Object.assign(alt.j, { offline: alt.t });   // Daten von früher, als offline markiert
+  } finally { clearTimeout(t); }
+}
+function gemerkt(key) { try { return JSON.parse(localStorage.getItem("c:" + key) || "null"); } catch (e) { return null; } }
+// "📴 Kein Empfang – Stand 07:42" (bzw. mit Datum, wenn nicht von heute)
+const standText = t => { const d = new Date(t); return iso(d) === iso(new Date()) ? hhmm(d) : d.toLocaleString("de-CH", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const offlineHtml = (t, extra = "") => t ? `<p class="muted offline">📴 Kein Empfang – Stand ${standText(t)}${extra}</p>` : "";
+
+const odsQuery = async (ds, p, merken) => {
+  const j = await holeJson(ODS + ds + "/records?" + new URLSearchParams(p), { merken });
+  const res = j.results || [];
+  if (j.offline) res.offline = j.offline;
+  return res;
+};
 const WT = ["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -231,19 +259,26 @@ const istAktiv = id => aktiv && aktiv.id === id;
 /* ============================ Daten ============================ */
 let menuDaten = null, wochenIndex = null, infoOffen = false;
 
+let menuFrisch = false;   // false = beim nächsten Anzeigen neu laden (alte Daten bleiben bis dahin sichtbar)
 async function ladeMenus() {
-  if (!menuDaten) {
-    const r = await fetch("data/menus.json?t=" + Date.now(), { cache: "no-store" });
-    menuDaten = await r.json();
+  if (!menuDaten || !menuFrisch) {
+    try {
+      menuDaten = await holeJson("data/menus.json?t=" + Date.now(), { cache: "no-store", merken: "menus" });
+      menuFrisch = !menuDaten.offline;
+    } catch (e) {
+      if (!menuDaten) throw e;                 // nichts Altes vorhanden
+      menuDaten.offline = menuDaten.offline || Date.now();
+    }
   }
   return menuDaten;
 }
 
+// Abfahrten: immer ~30 holen und merken – ohne Empfang reicht der gespeicherte Fahrplan noch eine Weile
 async function ladeAbfahrten(limit, station = OEV_STATION) {
-  const r = await fetch(`https://transport.opendata.ch/v1/stationboard?id=${encodeURIComponent(station.id)}&limit=${limit + 5}`);
-  const j = await r.json();
+  const j = await holeJson(`https://transport.opendata.ch/v1/stationboard?id=${encodeURIComponent(station.id)}&limit=30`,
+                           { merken: "abfahrten:" + station.id });
   const jetzt = Date.now();
-  return (j.stationboard || []).map(x => {
+  const rows = (j.stationboard || []).map(x => {
     const plan = tzZeit(x.stop.departure);
     const prog = x.stop.prognosis && x.stop.prognosis.departure ? tzZeit(x.stop.prognosis.departure)
                : new Date(plan.getTime() + (x.stop.delay || 0) * 60000);
@@ -251,11 +286,14 @@ async function ladeAbfahrten(limit, station = OEV_STATION) {
     return { linie: x.number || x.category, ziel: x.to, plan, min: Math.round((prog - jetzt) / 60000),
              delay, gleis: x.stop.platform };
   }).filter(x => x.min >= -1).slice(0, limit);
+  if (j.offline) rows.offline = j.offline;
+  return rows;
 }
 
 function abfahrtenHtml(rows) {
-  if (!rows.length) return '<p class="muted">Keine Abfahrten in nächster Zeit.</p>';
-  return rows.map(x => `
+  const off = offlineHtml(rows.offline, " · ohne aktuelle Verspätungen");
+  if (!rows.length) return off + '<p class="muted">Keine Abfahrten in nächster Zeit.</p>';
+  return off + rows.map(x => `
     <div class="dep"><span class="line">${esc(x.linie)}</span>
       <div><div class="dest">${esc(x.ziel)}</div>${x.gleis ? `<div class="muted">Kante ${esc(x.gleis)}</div>` : ""}</div>
       <div class="when"><b>${hhmm(x.plan)}</b>${x.delay > 0 ? ` <span class="late">+${x.delay}</span>` : ""}
@@ -321,7 +359,8 @@ async function ladeAbfall() {
     try { localStorage.setItem("abfall", JSON.stringify(liste)); } catch (e) {}
     return liste;
   } catch (e) {
-    const alt = JSON.parse(localStorage.getItem("abfall") || "null");   // offline: letzte bekannte Daten
+    let alt = null;                                                       // offline: letzte bekannte Daten
+    try { alt = JSON.parse(localStorage.getItem("abfall") || "null"); } catch (e2) {}
     if (alt) return alt.map(x => ({ ...x, tag: new Date(x.tag) })).filter(x => x.tag >= ab);
     throw e;
   }
@@ -400,9 +439,9 @@ async function ladeVorhersage() {
     hourly: "temperature_2m,precipitation_probability,weather_code,snowfall",
     minutely_15: "precipitation,snowfall", forecast_minutely_15: 12,   // nächste 3 Std. in 15-Min.-Schritten (Regenhinweis)
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset" });
-  const d = await (await fetch("https://api.open-meteo.com/v1/forecast?" + p)).json();
+  const d = await holeJson("https://api.open-meteo.com/v1/forecast?" + p, { merken: "wetter" });
   if (!d.current || !d.daily || !d.hourly) throw new Error(d.reason || "Wetterdaten unvollständig");
-  wetterCache = { t: Date.now(), d };
+  wetterCache = { t: d.offline ? 0 : Date.now(), d };   // offline-Daten: beim nächsten Mal neu versuchen
   return d;
 }
 
@@ -453,7 +492,7 @@ async function renderWetter(el) {
       <span class="muted">${v.daily.precipitation_probability_max[i] ?? 0}% · ${(v.daily.precipitation_sum[i] ?? 0).toFixed(1)} mm</span>
       <span class="mm"><span class="muted">${rund(v.daily.temperature_2m_min[i])}°</span> <b>${rund(v.daily.temperature_2m_max[i])}°</b></span></div>`;
   }).join("");
-  el.innerHTML = `
+  el.innerHTML = offlineHtml(v.offline) + `
     <div class="card wnow"><div class="big">${ic}<b>${rund(c.temperature_2m)}°</b></div>
       <div><div class="g">${txt}</div><div class="muted">gefühlt ${rund(c.apparent_temperature)}° · Wind ${rund(c.wind_speed_10m)} km/h</div>
       <div class="muted">Heute ${rund(v.daily.temperature_2m_min[0])}° / ${rund(v.daily.temperature_2m_max[0])}° · Regen ${v.daily.precipitation_probability_max[0] ?? 0}%</div>
@@ -543,11 +582,12 @@ async function ladeNews() {
   if (newsCache && Date.now() - newsCache.t < 15 * 60000) return newsCache.d;
   const d = {};
   await Promise.all(NEWS.map(async n => {
-    d[n.id] = (await odsQuery(n.ds, { select: "title,link,published,description,bild", order_by: "published desc", limit: 20 }))
-      .map(r => ({ quelle: n, titel: (r.title || "").replace(/\u200b/g, "").trim(), link: r.link, zeit: new Date(r.published),
+    const res = await odsQuery(n.ds, { select: "title,link,published,description,bild", order_by: "published desc", limit: 20 }, "news:" + n.id);
+    if (res.offline) d.offline = Math.min(d.offline || Infinity, res.offline);
+    d[n.id] = res.map(r => ({ quelle: n, titel: (r.title || "").replace(/\u200b/g, "").trim(), link: r.link, zeit: new Date(r.published),
                    lead: htmlZuText(r.description), bild: r.bild && r.bild.url ? r.bild.url : "" }));
   }));
-  newsCache = { t: Date.now(), d };
+  newsCache = { t: d.offline ? 0 : Date.now(), d };   // offline-Daten: beim n\u00e4chsten Mal neu versuchen
   return d;
 }
 
@@ -574,7 +614,7 @@ async function renderNews(el) {
   catch (e) { el.innerHTML = '<p class="err">Mitteilungen konnten nicht geladen werden. Bist du online?</p>'; return; }
   const n = NEWS.find(x => x.id === newsFilter);
   if (istAktiv("news")) $("subtitle").textContent = "Medienmitteilungen · " + n.name;
-  el.innerHTML = '<div class="chips">' + NEWS.map(x => `<button class="chip ${x.id === newsFilter ? "on" : ""}" data-n="${x.id}">${esc(x.name)}</button>`).join("") + "</div>" +
+  el.innerHTML = offlineHtml(d.offline) + '<div class="chips">' + NEWS.map(x => `<button class="chip ${x.id === newsFilter ? "on" : ""}" data-n="${x.id}">${esc(x.name)}</button>`).join("") + "</div>" +
     '<div class="card nlist">' + (d[n.id].map(x => newsItem(x, true)).join("") || '<p class="muted">Keine Mitteilungen.</p>') + "</div>" +
     '<p class="muted" style="margin:4px 4px 0">Quelle: Open Data Stadt St.Gallen · Tippen öffnet die Mitteilung</p>';
   el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { newsFilter = b.dataset.n; renderNews(el); scrollTo(0, 0); });
@@ -602,14 +642,16 @@ async function renderHeute(el) {
       <div id="h-abfall"></div>`;
   }
   const oevLaden = async () => {
+    let offline = false;
     try {
       const rows = await ladeAbfahrten(2);
+      offline = !!rows.offline;
       $("h-oev").innerHTML = abfahrtenHtml(rows);
       const n = rows[0];                                    // nächstmögliche Abfahrt → in SBB Richtung Bahnhof öffnen
       $("h-sbb").innerHTML = n ? `<a class="sbbmini" href="${esc(sbbLink(OEV_STATION, OEV_STADT))}" target="_blank" rel="noopener">SBB ↗</a>` : "";
     }
-    catch (e) { $("h-oev").innerHTML = '<p class="err">Abfahrten nicht verfügbar. Bist du online?</p>'; }
-    if (istAktiv("heute")) $("status").textContent = "↻ " + hhmm(new Date());
+    catch (e) { offline = true; $("h-oev").innerHTML = '<p class="err">Abfahrten nicht verfügbar – kein Empfang.</p>'; }
+    if (istAktiv("heute")) $("status").textContent = offline ? "📴 offline" : "↻ " + hhmm(new Date());
   };
   stopTimer();
   oevLaden();
@@ -662,7 +704,7 @@ async function renderMenus(el) {
   if (offen) {
     $("subtitle").textContent = `${montag.toLocaleDateString("de-CH",{day:"2-digit",month:"2-digit"})} – ${sonntag.toLocaleDateString("de-CH")}`;
     const akt = new Date(menuDaten.aktualisiert);
-    $("status").textContent = "Stand " + akt.toLocaleString("de-CH", {weekday:"short", hour:"2-digit", minute:"2-digit"});
+    $("status").textContent = (menuDaten.offline ? "📴 offline · " : "") + "Stand " + akt.toLocaleString("de-CH", {weekday:"short", hour:"2-digit", minute:"2-digit"});
   }
 
   let h = "";
@@ -729,7 +771,7 @@ function standort() {
 
 async function haltestellenInDerNaehe(anzahl = 10) {
   const c = await standort();
-  const j = await (await fetch(`https://transport.opendata.ch/v1/locations?x=${c.latitude}&y=${c.longitude}&type=station`)).json();
+  const j = await holeJson(`https://transport.opendata.ch/v1/locations?x=${c.latitude}&y=${c.longitude}&type=station`);
   const liste = (j.stations || []).filter(s => s.id && s.name).slice(0, anzahl)
     .map(s => ({ id: s.id, name: s.name, distanz: s.distance,
                  lat: s.coordinate && s.coordinate.x, lon: s.coordinate && s.coordinate.y }));
@@ -772,7 +814,7 @@ async function zeigeKarte(el, liste, beiWahl) {
 async function ladeVerbindungen(von, ziel = OEV_STATION, ab = null, limit = 4) {
   const p = new URLSearchParams({ from: von.id, to: ziel.id, limit });
   if (ab) { p.set("date", iso(ab)); p.set("time", hhmm(ab)); }
-  const j = await (await fetch("https://transport.opendata.ch/v1/connections?" + p)).json();
+  const j = await holeJson("https://transport.opendata.ch/v1/connections?" + p, { timeout: 12000 });   // Verbindungssuche dauert länger
   return (j.connections || []).map(c => {
     const ab = tzZeit(c.from.departure), an = tzZeit(c.to.arrival);
     const delay = c.from.delay || 0;
@@ -952,11 +994,14 @@ let wegSeit = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") { wegSeit = Date.now(); stopTimer(); return; }
   if (!aktiv) return;
-  menuDaten = null;                                   // nach Rückkehr frische Daten
+  menuFrisch = false;                                 // nach Rückkehr neu laden – alte Menüs bleiben bis dahin sichtbar
   if (Date.now() - wegSeit > 5 * 60000) { oev.station = OEV_STATION; oev.modus = "tafel"; }   // ÖV wieder auf Guggeien
   zeige(Date.now() - wegSeit > 30 * 60000 ? "heute" : aktiv.id);   // nach 30 Min. wieder Startseite
 });
 zeige(location.hash.slice(1) || "heute");
+// Installierte App im Hochformat halten (zusätzlich zu "orientation" im Manifest; im normalen Browser-Tab nicht möglich)
+if (matchMedia("(display-mode: standalone)").matches && screen.orientation && screen.orientation.lock)
+  screen.orientation.lock("portrait").catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
