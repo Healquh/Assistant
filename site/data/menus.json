@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-04T15:03+01:00",
+ "aktualisiert": "2026-12-06T17:57+01:00",
  "wochen": [
   {
    "montag": "2026-11-30",
@@ -179,7 +179,8 @@
       }
      ],
      "woche": [],
-     "fehler": ""
+     "fehler": "",
+     "hinweis": "Konnte nicht aktualisiert werden (Für diese Woche ist noch kein Menü online.) – angezeigt wird der letzte bekannte Stand."
     }
    ]
   },
@@ -191,12 +192,146 @@
      "name": "Berit Speicher",
      "farbe": "#2f7d5b",
      "link": "https://speicher.beritklinik.ch/speisekarten",
-     "info": "",
+     "info": "Wochenmenü 07.12.2026",
      "bild": "",
-     "dokument": "",
-     "eintraege": [],
-     "woche": [],
-     "fehler": "Für diese Woche ist noch kein Wochenmenü online (verfügbar: Wochenmenü 30.11.2026, Wochenmenü 23.11.2026)."
+     "dokument": "https://cms-berit-klinik.deployco.de/api/media/file/7_dezember_9ec789aaf4.pdf?updatedAt=2026-12-04T08:03:54.198Z",
+     "eintraege": [
+      {
+       "datum": "2026-12-07",
+       "gericht": "Gemüsecremesuppe oder Gemischter Saisonsalat Pouletbrust, Erdnusssauce Basmatireis Gebratenes Gemüse",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-07",
+       "gericht": "Vegi: Penne, Gorgonzolasauce geröstete Baumnüsse",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-07",
+       "gericht": "Moccaglace, Rahmhaube",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-08",
+       "gericht": "Kartoffel-Kräuter Suppe oder Gemischter Saisonsalat Schweins Cordonbleu, Zitrone Pommes frites überbackene Tomate",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-08",
+       "gericht": "Vegi: Gefüllte Crêpes mit Spinat und Rahmsauce",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-08",
+       "gericht": "Fruchtsalat",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-09",
+       "gericht": "Pastinakencremesuppe oder Gemischter Saisonsalat Gehacktes mit Hörnli Apfelmus Grana Padano",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-09",
+       "gericht": "Vegi: Gebackene Süsskartoffeln gefüllt mit Champignon überbacken mit Käse",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-09",
+       "gericht": "Passionsfruchtmousse",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-10",
+       "gericht": "Fenchel-Dill Suppe oder Gemischter Saisonsalat Appenzellerfiletbraten, Rahmsauce Teigwaren Broccoli",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-10",
+       "gericht": "Vegi: Spätzlipfanne, Rahmsauce Gemüsewürfel",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-10",
+       "gericht": "Gebrannte Creme",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-11",
+       "gericht": "Kürbiscremesuppe oder Gemischter Saisonsalat Lachsforellenfilet (Italien), Zitronensauce Salzkartoffeln Spinat",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-11",
+       "gericht": "Vegi: Gemüse-Blätterteig Strudel Safransauce",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-11",
+       "gericht": "Mandarinen-Vanille-Trifle",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-12",
+       "gericht": "Randen-Ingwer Suppe oder Gemischter Saisonsalat Kalbsgeschnetzeltes, Kräutersauce Nudeln Karotten",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-12",
+       "gericht": "Vegi: Gnocchi, Basilikumsauce Oliven und Kapern",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-12",
+       "gericht": "Orangen-Panna cotta",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-13",
+       "gericht": "Broccolicremesuppe oder Gemischter Saisonsalat Hackbällchen, Rahmsauce Kartoffelstock Bohnen",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-13",
+       "gericht": "Vegi: Zucchetti-Tomaten Auflauf Fetakäse",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-13",
+       "gericht": "Schokoladenmousse-Torte",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      }
+     ],
+     "woche": [
+      {
+       "datum": "",
+       "gericht": "Cocktailsauce, Eisbergsalat, Tomate",
+       "preis": "CHF 10.50 · Als Vorspeise CHF 8.50",
+       "rubrik": "Wochenhit"
+      }
+     ],
+     "fehler": ""
     },
     {
      "id": "gemsli",
@@ -204,11 +339,24 @@
      "farbe": "#b5562f",
      "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
      "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
-     "bild": "",
+     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2026/12/Bildschirmfoto-2026-12-05-um-02.30.47.png",
      "dokument": "",
-     "eintraege": [],
+     "eintraege": [
+      {
+       "datum": "2026-12-07",
+       "gericht": "geschnetzeltes Schweinefleisch, Spätzli, Gemüse",
+       "preis": "CHF 14.50",
+       "rubrik": "Mittagsmenü"
+      },
+      {
+       "datum": "2026-12-10",
+       "gericht": "Cordonbleu (Schwein), Pommes Frites, Gemüse",
+       "preis": "CHF 14.50",
+       "rubrik": "Mittagsmenü"
+      }
+     ],
      "woche": [],
-     "fehler": "Für diese Woche ist noch kein Menü online."
+     "fehler": ""
     }
    ]
   }
