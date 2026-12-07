@@ -59,6 +59,25 @@ def test_gemsli_lesen_jahreswechsel():
     assert [x.datum for x in e] == ["2026-12-28", "2027-01-01"]
 
 
+def test_gemsli_lesen_mediaevalziffern_als_buchstaben():
+    # Woche 7.12.: "11." in Mediävalziffern liest die Texterkennung z. B. als "ii.", "ıı," oder "u."
+    for freitag in ("Fr ii. Dezember", "Fr ıı, Dezember", "Fr u. Dezember", "Fr 1i.Dezember", "Fr 1. Dezember"):
+        text = ("Mo 7. Dezember geschnetzeltes Schweinefleisch,\nSpätzli, Gemüse\nFr. 14.50\n"
+                "Do 1o. Dezember Cordonbleu (Schwein),\nPommes Frites, Gemüse\nFr. 14.50\n"
+                f"{freitag} Pastetli gefüllt mit Brätchügeli,\nGemüse\nFr. 14.5o\n")
+        e = quellen._gemsli_lesen(text, dt.date(2026, 12, 7))
+        assert [x.datum for x in e] == ["2026-12-07", "2026-12-10", "2026-12-11"], freitag
+        assert e[2].gericht == "Pastetli gefüllt mit Brätchügeli, Gemüse"
+        assert e[2].preis == "CHF 14.50"
+
+
+def test_gemsli_lesen_woche_aus_sicheren_tagen():
+    # Bild der Vorwoche, gesucht wird 7.12.: Datum folgt dem Bild, nicht der gesuchten Woche
+    text = "Mo 30. November A\nFr. 14.50\nFr u. Dezember B\nFr. 14.50\n"
+    e = quellen._gemsli_lesen(text, dt.date(2026, 12, 7))
+    assert [x.datum for x in e] == ["2026-11-30", "2026-12-04"]
+
+
 def test_gemsli_lesen_leerer_text():
     assert quellen._gemsli_lesen("", MONTAG) == []
 

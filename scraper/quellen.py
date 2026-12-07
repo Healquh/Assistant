@@ -100,13 +100,18 @@ TAG_KURZ = {"mo": 0, "di": 1, "mi": 2, "do": 3, "fr": 4, "sa": 5, "so": 6}
 MONATE = {"januar": 1, "jan": 1, "februar": 2, "feb": 2, "märz": 3, "maerz": 3, "mär": 3, "april": 4, "apr": 4,
           "mai": 5, "juni": 6, "jun": 6, "juli": 7, "jul": 7, "august": 8, "aug": 8, "september": 9, "sep": 9,
           "oktober": 10, "okt": 10, "november": 11, "nov": 11, "dezember": 12, "dez": 12}
-# "Mo 30. November Siedwurst, ..."  (Mediävalziffern liest die Texterkennung teils als o/O/l)
-GEMSLI_TAG_RE = re.compile(r"^(Mo|Di|Mi|Do|Fr|Sa|So)\b\.?\s+([0-9oOlI]{1,2})\.?\s*([A-Za-zÄäÖöÜü]+)\s*(.*)$")
-GEMSLI_PREIS_RE = re.compile(r"^(?:Fr|CHF)\.?\s*([0-9oOlI]{1,3}[.,][0-9oOlI–-]{1,2})\s*$", re.I)
+# "Mo 30. November Siedwurst, ..."
+# Das Gemsli setzt Mediävalziffern ("11." sieht aus wie "ıı."): die Texterkennung liest den Tag oft als
+# Buchstaben (o, l, I, i, |, ü …) oder mit Komma statt Punkt. Darum: Tag = beliebige 1–3 Zeichen vor dem
+# Monatsnamen; lässt er sich nicht lesen, wird das Datum aus dem Wochentag bestimmt.
+_MONATS_RE = "|".join(sorted(MONATE, key=len, reverse=True))
+GEMSLI_TAG_RE = re.compile(
+    rf"^(Mo|Di|Mi|Do|Fr|Sa|So)\b[\s.,:;]*(\S{{1,3}}?)[\s.,:;]*({_MONATS_RE})\b\.?\s*(.*)$", re.I)
+GEMSLI_PREIS_RE = re.compile(r"^(?:Fr|CHF)\.?\s*([0-9oOlIi|]{1,3}[.,][0-9oOlIi|–-]{1,2})\s*$", re.I)
 
 
 def _ziffern(s: str) -> str:
-    return s.translate(str.maketrans("oOlI", "0011"))
+    return s.translate(str.maketrans("oOlIi|!", "0011111"))
 
 
 @lru_cache(maxsize=None)
@@ -176,26 +181,35 @@ def _passt_zur_woche(eintraege: list[Eintrag], montag: dt.date) -> bool:
 
 def _gemsli_lesen(text: str, montag: dt.date) -> list[Eintrag]:
     eintraege, aktuell = [], None
+    wochentage, sichere_montage = [], []
     for zeile in (z.strip() for z in text.splitlines()):
         if not zeile:
             continue
         pm = GEMSLI_PREIS_RE.match(zeile)
         tm = None if pm else GEMSLI_TAG_RE.match(zeile)
-        if tm and tm.group(3).lower() in MONATE:
+        if tm:
+            wt = TAG_KURZ[tm.group(1).lower()]
             monat = MONATE[tm.group(3).lower()]
             jahr = montag.year + (montag.month == 12 and monat == 1) - (montag.month == 1 and monat == 12)
             try:
                 datum = dt.date(jahr, monat, int(_ziffern(tm.group(2))))
+                if datum.weekday() == wt:            # Zahl passt zum Wochentag -> sicher gelesen
+                    sichere_montage.append(datum - dt.timedelta(days=wt))
             except ValueError:
-                datum = montag + dt.timedelta(days=TAG_KURZ[tm.group(1).lower()])
-            aktuell = Eintrag(datum.isoformat(), tm.group(4).strip(), "", "Mittagsmenü")
+                pass
+            aktuell = Eintrag("", tm.group(4).strip(), "", "Mittagsmenü")
             eintraege.append(aktuell)
+            wochentage.append(wt)
         elif pm and aktuell:
             aktuell.preis = "CHF " + _ziffern(pm.group(1)).replace(",", ".")
             aktuell = None
         elif aktuell:
             aktuell.gericht = f"{aktuell.gericht} {zeile}".strip()
-    for e in eintraege:
+    # Woche des Menübilds: aus den sicher gelesenen Tagen (häufigster Montag); sonst die gesuchte Woche.
+    # Jedes Gericht kommt dann auf seinen Wochentag – auch wenn die Zahl falsch gelesen wurde.
+    bild_montag = max(sorted(set(sichere_montage)), key=sichere_montage.count) if sichere_montage else montag
+    for e, wt in zip(eintraege, wochentage):
+        e.datum = (bild_montag + dt.timedelta(days=wt)).isoformat()
         e.gericht = re.sub(r"\s+,", ",", re.sub(r"-\s+(?=[A-ZÄÖÜ])", "-", e.gericht)).strip(" ,")
     return eintraege
 

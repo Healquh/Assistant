@@ -143,6 +143,46 @@ def _ist_fett(zeile) -> bool:
 WOCHENHIT_RE = re.compile(r"^wochen-?hit", re.I)
 
 
+def _wochenhit_aus_woertern(words) -> tuple[list[Gericht], list]:
+    """Wochenhit-Band (z. B. unten auf der Seite) auslesen.
+    Aufbau (Berit): links gross "Wochenhit" + "vom … bis …", rechts kleiner Gericht + Preise.
+    Gibt (Gerichte, übrige Wörter ohne das Band) zurück."""
+    hits = [w for w in words if WOCHENHIT_RE.match(w["text"])]
+    if not hits:
+        return [], words
+    h = min(hits, key=lambda w: w["top"])
+    # Der Gericht-Text rechts ist vertikal zentriert und kann ÜBER der Überschrift beginnen:
+    # nach oben erweitern, solange der Zeilenabstand klein bleibt (die Tagesspalten darüber sind weit weg)
+    oben = h["top"]
+    for w in sorted((w for w in words if w["top"] < h["top"] - 5 and w["x0"] > h["x1"] + 20),
+                    key=lambda w: -w["top"]):
+        if oben - w["top"] > 2.2 * max(w.get("size", 10), 1):
+            break
+        oben = w["top"]
+    # Band = Wörter ab der obersten Zeile bis zu einer grossen vertikalen Lücke
+    band, letzte = [], None
+    for w in sorted((w for w in words if w["top"] >= min(oben, h["top"]) - 5), key=lambda w: w["top"]):
+        if letzte is not None and w["top"] - letzte > 40:
+            break
+        band.append(w)
+        letzte = w["top"]
+    band_ids = {id(w) for w in band}
+    # Gericht-Teil: kleinere Schrift als die Überschrift, rechts davon
+    gross = h.get("size", 0)
+    rechts = [w for w in band if w["x0"] > h["x1"] + 20 and w.get("size", 0) < gross - 1] \
+        or [w for w in band if w["x0"] > h["x1"] + 40]
+    gerichte: list[Gericht] = []
+    for r in _parse_spalte("Wochenhit", "", _zeilen(rechts)).rubriken:
+        for g in r.gerichte:
+            # "Als Vorspeise CHF 8.50" -> als Zusatzpreis zum vorherigen Gericht
+            if gerichte and re.match(r"^(als\s+)?(vorspeise|kleine portion|halbe portion)", g.beschreibung, re.I):
+                gerichte[-1].preis = f"{gerichte[-1].preis} · {g.beschreibung} {g.preis}".strip(" ·")
+            elif g.beschreibung or g.preis:
+                gerichte.append(g)
+    # Band gehört nicht zu den Tagesspalten
+    return gerichte, [w for w in words if id(w) not in band_ids]
+
+
 def parse_pdf_mit_wochenhit(pdf_bytes: bytes) -> tuple[list[Tag], list[Gericht]]:
     """Liest die Tagesspalten und – separat – den Wochenhit (gilt jeden Tag)."""
     tage: list[Tag] = []
@@ -155,32 +195,8 @@ def parse_pdf_mit_wochenhit(pdf_bytes: bytes) -> tuple[list[Tag], list[Gericht]]
                 continue
             # Wochenhit-Block (z. B. Band unten auf der Seite) separat auslesen
             # Aufbau (Berit): links gross "Wochenhit" + "vom … bis …", rechts kleiner Gericht + Preise
-            hits = [w for w in words if WOCHENHIT_RE.match(w["text"])]
-            if hits:
-                h = min(hits, key=lambda w: w["top"])
-                # Band = Wörter ab der Wochenhit-Zeile bis zu einer grossen vertikalen Lücke
-                band, letzte = [], None
-                for w in sorted((w for w in words if w["top"] >= h["top"] - 5), key=lambda w: w["top"]):
-                    if letzte is not None and w["top"] - letzte > 40:
-                        break
-                    band.append(w)
-                    letzte = w["top"]
-                band_ids = {id(w) for w in band}
-                # Gericht-Teil: kleinere Schrift als die Überschrift, rechts davon
-                gross = h.get("size", 0)
-                rechts = [w for w in band if w["x0"] > h["x1"] + 20 and w.get("size", 0) < gross - 1] \
-                    or [w for w in band if w["x0"] > h["x1"] + 40]
-                teil = _parse_spalte("Wochenhit", "", _zeilen(rechts))
-                for r in teil.rubriken:
-                    for g in r.gerichte:
-                        # "Als Vorspeise CHF 8.50" -> als Zusatzpreis zum vorherigen Gericht
-                        if wochenhit and re.match(r"^(als\s+)?(vorspeise|kleine portion|halbe portion)",
-                                                  g.beschreibung, re.I):
-                            wochenhit[-1].preis = f"{wochenhit[-1].preis} · {g.beschreibung} {g.preis}".strip(" ·")
-                        elif g.beschreibung or g.preis:
-                            wochenhit.append(g)
-                # Band gehört nicht zu den Tagesspalten
-                words = [w for w in words if id(w) not in band_ids]
+            gefunden, words = _wochenhit_aus_woertern(words)
+            wochenhit.extend(gefunden)
             # Tages-Überschriften finden ("Montag, 30. Nov")
             # (Einzelne Wörter prüfen, da eine Zeile über mehrere Spalten laufen kann.)
             koepfe = []

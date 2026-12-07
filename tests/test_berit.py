@@ -70,6 +70,47 @@ def test_parse_spalte_leer():
 
 
 # --------------------------------------------------------------------------- #
+# Wochenhit-Band (Aufbau wie im Berit-PDF vom 7.12.2026)
+# --------------------------------------------------------------------------- #
+def _wort(text, x0, top, size=16, breite=None):
+    x1 = x0 + (breite or len(text) * size * 0.5)
+    return {"text": text, "x0": x0, "x1": x1, "top": top, "bottom": top + size, "size": size, "fontname": "Avenir"}
+
+
+def _wochenhit_woerter(start_rechts):
+    """Links gross "Wochenhit / vom … / bis …", rechts das Gericht ab start_rechts (y), darüber eine Tagesspalte."""
+    spalte = [_wort("Biberlimousse", 733, 792, 15), _wort("CHF", 935, 792, 15), _wort("3.50", 975, 792, 15)]
+    links = [_wort("Wochenhit", 62, 930, 24, 143), _wort("vom", 62, 968, 24), _wort("7.", 110, 968, 24),
+             _wort("Dezember", 140, 968, 24), _wort("bis", 62, 1006, 24), _wort("13.", 100, 1006, 24),
+             _wort("Dezember", 140, 1006, 24)]
+    y = start_rechts
+    rechts = [_wort("Linsenburger", 397, y), _wort("im", 495, y), _wort("Sesambun,", 515, y),
+              _wort("Cocktailsauce,", 397, y + 24), _wort("Eisbergsalat,", 515, y + 24),
+              _wort("Tomate", 397, y + 48), _wort("CHF", 733, y + 48), _wort("10.50", 770, y + 48),
+              _wort("Als", 397, y + 98), _wort("Vorspeise", 425, y + 98), _wort("CHF", 733, y + 98), _wort("8.50", 770, y + 98)]
+    return spalte + links + rechts
+
+
+def test_wochenhit_beginnt_ueber_der_ueberschrift():
+    # erste Gerichtzeile liegt höher als "Wochenhit" (Text rechts vertikal zentriert)
+    gerichte, rest = bm._wochenhit_aus_woertern(_wochenhit_woerter(905))
+    assert gerichte == [bm.Gericht("Linsenburger im Sesambun, Cocktailsauce, Eisbergsalat, Tomate",
+                                   "CHF 10.50 · Als Vorspeise CHF 8.50")]
+    # die Tagesspalte darüber gehört nicht zum Wochenhit
+    assert [w["text"] for w in rest] == ["Biberlimousse", "CHF", "3.50"]
+
+
+def test_wochenhit_beginnt_auf_hoehe_der_ueberschrift():
+    gerichte, _ = bm._wochenhit_aus_woertern(_wochenhit_woerter(930))
+    assert gerichte[0].beschreibung == "Linsenburger im Sesambun, Cocktailsauce, Eisbergsalat, Tomate"
+
+
+def test_ohne_wochenhit_bleiben_woerter_unveraendert():
+    woerter = [_wort("Montag,", 62, 80), _wort("7.", 130, 80)]
+    assert bm._wochenhit_aus_woertern(woerter) == ([], woerter)
+
+
+# --------------------------------------------------------------------------- #
 # Menükarten auf der Website finden
 # --------------------------------------------------------------------------- #
 class _Antwort:
