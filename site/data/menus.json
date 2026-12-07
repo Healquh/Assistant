@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-07T06:48+01:00",
+ "aktualisiert": "2026-12-07T09:45+01:00",
  "wochen": [
   {
    "montag": "2026-12-07",
@@ -143,7 +143,7 @@
      "woche": [
       {
        "datum": "",
-       "gericht": "Cocktailsauce, Eisbergsalat, Tomate",
+       "gericht": "Linsenburger im Sesambun, Cocktailsauce, Eisbergsalat, Tomate",
        "preis": "CHF 10.50 · Als Vorspeise CHF 8.50",
        "rubrik": "Wochenhit"
       }
@@ -168,6 +168,12 @@
       {
        "datum": "2026-12-10",
        "gericht": "Cordonbleu (Schwein), Pommes Frites, Gemüse",
+       "preis": "CHF 14.50",
+       "rubrik": "Mittagsmenü"
+      },
+      {
+       "datum": "2026-12-11",
+       "gericht": "Pastetli gefüllt mit Brätchügeli, Gemüse",
        "preis": "CHF 14.50",
        "rubrik": "Mittagsmenü"
       }
