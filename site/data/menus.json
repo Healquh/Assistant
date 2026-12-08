@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-08T06:32+01:00",
+ "aktualisiert": "2026-12-08T11:40+01:00",
  "wochen": [
   {
    "montag": "2026-12-07",
@@ -148,7 +148,8 @@
        "rubrik": "Wochenhit"
       }
      ],
-     "fehler": ""
+     "fehler": "",
+     "hinweis": "Konnte nicht aktualisiert werden (Fehler beim Laden: HTTPSConnectionPool(host='speicher.beritklinik.ch', port=443): Max retries exceeded with url: /speisekarten (Caused by NameResolutionError(\"HTTPSConnection(host='speicher.beritklinik.ch', port=443): Failed to resolve 'speicher.beritklinik.ch' ([Errno -3] Temporary failure in name resolution)\"))) – angezeigt wird der letzte bekannte Stand."
     },
     {
      "id": "gemsli",
@@ -188,15 +189,15 @@
    "quellen": [
     {
      "id": "berit",
-     "name": "Berit Speicher",
-     "farbe": "#2f7d5b",
-     "link": "https://speicher.beritklinik.ch/speisekarten",
+     "name": "Berit",
+     "farbe": "#777",
+     "link": "",
      "info": "",
      "bild": "",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "Für diese Woche ist noch kein Wochenmenü online (verfügbar: Wochenmenü 30.11.2026, Wochenmenü 07.12.2026)."
+     "fehler": "Fehler beim Laden: HTTPSConnectionPool(host='speicher.beritklinik.ch', port=443): Max retries exceeded with url: /speisekarten (Caused by NameResolutionError(\"HTTPSConnection(host='speicher.beritklinik.ch', port=443): Failed to resolve 'speicher.beritklinik.ch' ([Errno -3] Temporary failure in name resolution)\"))"
     },
     {
      "id": "gemsli",
