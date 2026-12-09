@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-08T11:40+01:00",
+ "aktualisiert": "2026-12-09T07:11+01:00",
  "wochen": [
   {
    "montag": "2026-12-07",
@@ -148,8 +148,7 @@
        "rubrik": "Wochenhit"
       }
      ],
-     "fehler": "",
-     "hinweis": "Konnte nicht aktualisiert werden (Fehler beim Laden: HTTPSConnectionPool(host='speicher.beritklinik.ch', port=443): Max retries exceeded with url: /speisekarten (Caused by NameResolutionError(\"HTTPSConnection(host='speicher.beritklinik.ch', port=443): Failed to resolve 'speicher.beritklinik.ch' ([Errno -3] Temporary failure in name resolution)\"))) – angezeigt wird der letzte bekannte Stand."
+     "fehler": ""
     },
     {
      "id": "gemsli",
@@ -189,15 +188,149 @@
    "quellen": [
     {
      "id": "berit",
-     "name": "Berit",
-     "farbe": "#777",
-     "link": "",
-     "info": "",
+     "name": "Berit Speicher",
+     "farbe": "#2f7d5b",
+     "link": "https://speicher.beritklinik.ch/speisekarten",
+     "info": "Wochenmenü 14.12.2026",
      "bild": "",
-     "dokument": "",
-     "eintraege": [],
-     "woche": [],
-     "fehler": "Fehler beim Laden: HTTPSConnectionPool(host='speicher.beritklinik.ch', port=443): Max retries exceeded with url: /speisekarten (Caused by NameResolutionError(\"HTTPSConnection(host='speicher.beritklinik.ch', port=443): Failed to resolve 'speicher.beritklinik.ch' ([Errno -3] Temporary failure in name resolution)\"))"
+     "dokument": "https://cms-berit-klinik.deployco.de/api/media/file/14_dezember_fedf1df074.pdf?updatedAt=2026-12-08T16:49:10.200Z",
+     "eintraege": [
+      {
+       "datum": "2026-12-14",
+       "gericht": "Gemüsecremesuppe oder Gemischter Saisonsalat Pouletbrust, Kräutersauce Kurkumareis Zucchetti",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-14",
+       "gericht": "Vegi: Ofengemüse, Quarkdip Kartoffeln und Oliven",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-14",
+       "gericht": "Joghurtglace, Kiwi",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-15",
+       "gericht": "Selleriecremesuppe oder Gemischter Saisonsalat Rindsgeschnetzeltes, Preiselbeersauce Bramata-Polenta Karotten",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-15",
+       "gericht": "Vegi: Grana-Padano-Risotto Röstzwiebeln",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-15",
+       "gericht": "Fruchtsalat, Minze",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-16",
+       "gericht": "Zucchetticremesuppe oder Gemischter Saisonsalat Kalbssteak, Steinpilzsauce Kartoffelgratin Bohnen",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-16",
+       "gericht": "Vegi: Rotes Thai Curry mit Sojabohnen, Gemüse und Koriander Duftreis",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-16",
+       "gericht": "Mangomousse",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-17",
+       "gericht": "Karotten-Ingwer Suppe oder Gemischter Saisonsalat Pouletgeschnetzeltes, Rahmsauce Teigwaren Kohlrabi",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-17",
+       "gericht": "Vegi: Blätterteig-Gemüse Strudel Safransauce",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-17",
+       "gericht": "Zimt-Panna-cotta",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-18",
+       "gericht": "Tomaten-Basilikum Suppe oder Gemischter Saisonsalat Zanderknusperli (Estland), Tartarsauce Salzkartoffeln Blattspinat",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-18",
+       "gericht": "Vegi: Frühlingsrollen, Chilisauce Gurken-Ananas-Salat Sesam",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-18",
+       "gericht": "Meringue, Himbeerglace, Rahm",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-19",
+       "gericht": "Peperonicremesuppe oder Gemischter Saisonsalat Ofenfleischkäse, Senfrahmsauce Teigwaren Farbige Karotten",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-19",
+       "gericht": "Vegi: Spaghetti, Tomatenrahmsauce Oregano",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-19",
+       "gericht": "Apfelcreme",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-20",
+       "gericht": "Süsskartoffelcremesuppe oder Gemischter Saisonsalat Knusperpoulet, Cocktailsauce Fächerkartoffeln Broccoli",
+       "preis": "CHF 18.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-20",
+       "gericht": "Vegi: Bohnen-Eintopf Mais und Zuchheti Wildreis",
+       "preis": "CHF 16.50",
+       "rubrik": "Mittagessen"
+      },
+      {
+       "datum": "2026-12-20",
+       "gericht": "Weisses Schokoladenmousse",
+       "preis": "CHF 3.50",
+       "rubrik": "Mittagessen"
+      }
+     ],
+     "woche": [
+      {
+       "datum": "",
+       "gericht": "Ricotta-Spinat-Tortellini, Safransauce",
+       "preis": "CHF 10.50 · Als Vorspeise CHF 8.50",
+       "rubrik": "Wochenhit"
+      }
+     ],
+     "fehler": ""
     },
     {
      "id": "gemsli",
