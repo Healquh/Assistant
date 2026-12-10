@@ -44,27 +44,58 @@ def test_bisherige_menues_bleiben_wenn_nichts_neues(monkeypatch, tmp_path):
     montag = (heute - dt.timedelta(days=heute.weekday())).isoformat()
     ziel = tmp_path / "menus.json"
     alt_gericht = {"datum": montag, "gericht": "Altes Menü", "preis": "", "rubrik": ""}
-    ziel.write_text(json.dumps({"aktualisiert": "x", "wochen": [{"montag": montag, "quellen": [
+    ziel.write_text(json.dumps({"aktualisiert": "2026-12-07T08:45+01:00", "wochen": [{"montag": montag, "quellen": [
         {"id": "test", "name": "Test", "farbe": "#000", "link": "", "info": "", "bild": "", "dokument": "",
          "eintraege": [alt_gericht], "woche": [], "fehler": ""}]}]}), encoding="utf-8")
 
     def fake_hole_alle(m):   # Seite nicht erreichbar
-        return [quellen.QuellenErgebnis("test", "Test", "#000", "", fehler="Fehler beim Laden: Zeitüberschreitung")]
+        return [quellen.QuellenErgebnis("test", "Test", "#000", "", fehler="Website nicht erreichbar",
+                                        details="ConnectionError: Failed to resolve 'example.org'")]
 
     monkeypatch.setattr(quellen, "hole_alle", fake_hole_alle)
     monkeypatch.setattr(build_data, "ZIEL", str(ziel))
     build_data.main()
 
     w1, w2 = json.loads(ziel.read_text(encoding="utf-8"))["wochen"]
-    assert w1["quellen"][0]["eintraege"] == [alt_gericht]    # behalten
-    assert w1["quellen"][0]["fehler"] == ""
-    assert "Zeitüberschreitung" in w1["quellen"][0]["hinweis"]   # in der App sichtbar
+    q1 = w1["quellen"][0]
+    assert q1["eintraege"] == [alt_gericht]    # behalten
+    assert q1["fehler"] == ""
+    # kurz in der App, mit Zeitpunkt des letzten erfolgreichen Abrufs
+    assert q1["hinweis"] == "Website nicht erreichbar – angezeigt wird der Stand von Mo 07.12., 08:45."
+    assert q1["details"] == "ConnectionError: Failed to resolve 'example.org'"
     assert w2["quellen"][0]["eintraege"] == []                # nächste Woche: nichts Altes vorhanden
-    assert w2["quellen"][0]["fehler"].startswith("Fehler beim Laden")
+    assert w2["quellen"][0]["fehler"] == "Website nicht erreichbar"
+
+
+def test_erfolgreicher_abruf_entfernt_alten_hinweis(monkeypatch, tmp_path):
+    heute = dt.datetime.now(ZoneInfo("Europe/Zurich")).date()
+    montag = (heute - dt.timedelta(days=heute.weekday())).isoformat()
+    ziel = tmp_path / "menus.json"
+    ziel.write_text(json.dumps({"aktualisiert": "x", "wochen": [{"montag": montag, "quellen": [
+        {"id": "test", "name": "Test", "farbe": "#000", "link": "", "eintraege": [], "woche": [],
+         "fehler": "", "hinweis": "alt", "details": "alt"}]}]}), encoding="utf-8")
+
+    def fake_hole_alle(m):
+        r = quellen.QuellenErgebnis("test", "Test", "#000", "")
+        r.eintraege = [quellen.Eintrag(m.isoformat(), "Neues Menü")]
+        return [r]
+
+    monkeypatch.setattr(quellen, "hole_alle", fake_hole_alle)
+    monkeypatch.setattr(build_data, "ZIEL", str(ziel))
+    build_data.main()
+    q = json.loads(ziel.read_text(encoding="utf-8"))["wochen"][0]["quellen"][0]
+    assert "hinweis" not in q and q["details"] == ""
+    assert q["stand"].startswith(heute.isoformat())
+
+
+def test_stand_text():
+    assert build_data.stand_text("2026-12-08T10:41+01:00") == "von Di 08.12., 10:41"
+    assert build_data.stand_text("x") == "vom letzten Abruf"
+    assert build_data.stand_text(None) == "vom letzten Abruf"
 
 
 def test_kaputte_alte_datei_stoert_nicht(monkeypatch, tmp_path):
     ziel = tmp_path / "menus.json"
     ziel.write_text("{kein json", encoding="utf-8")
     monkeypatch.setattr(build_data, "ZIEL", str(ziel))
-    assert build_data.alte_daten() == {}
+    assert build_data.alte_daten() == ({}, "")

@@ -1,0 +1,42 @@
+"""
+Webseiten laden mit automatischen Neuversuchen.
+
+Kurze Netzaussetzer (z. B. Namensauflösung/DNS im GitHub-Runner, Zeitüberschreitung, Serverfehler 5xx)
+sollen nicht gleich zu einer Fehlermeldung in der App führen: bis zu 3 Versuche mit Pausen dazwischen.
+"""
+from __future__ import annotations
+
+import time
+
+import requests
+
+PAUSEN = (5, 15)          # Sekunden vor dem 2. und 3. Versuch
+_WIEDERHOLBAR = (requests.ConnectionError, requests.Timeout)
+
+
+def hole(url: str, headers: dict | None = None, timeout: float = 30) -> requests.Response:
+    """GET mit Neuversuchen bei Verbindungsfehlern und 5xx; der letzte Fehler wird weitergereicht."""
+    for versuch in range(len(PAUSEN) + 1):
+        letzter = versuch == len(PAUSEN)
+        try:
+            antwort = requests.get(url, headers=headers, timeout=timeout)
+        except _WIEDERHOLBAR as e:
+            if letzter:
+                raise
+            print(f"  {url}: {type(e).__name__} – neuer Versuch in {PAUSEN[versuch]} s")
+        else:
+            if getattr(antwort, "status_code", 200) < 500 or letzter:
+                return antwort
+            print(f"  {url}: HTTP {antwort.status_code} – neuer Versuch in {PAUSEN[versuch]} s")
+        time.sleep(PAUSEN[versuch])
+
+
+def kurzer_fehler(e: Exception) -> str:
+    """Verständliche Kurzmeldung für die App (Details separat)."""
+    if isinstance(e, requests.ConnectionError):
+        return "Website nicht erreichbar"
+    if isinstance(e, requests.Timeout):
+        return "Website antwortet nicht"
+    if isinstance(e, requests.HTTPError):
+        return "Website meldet einen Fehler"
+    return "Fehler beim Auslesen"

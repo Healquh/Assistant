@@ -52,7 +52,7 @@ nav.tabs button.on{color:var(--ink);font-weight:600}
 .hit .g{font-size:17px;font-weight:600;margin-top:3px}.hit .p{color:var(--mut);font-size:14px}
 details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut);font-size:14px;padding:4px 0}
 .s{border-top:4px solid var(--c)}.s h3{margin:0 0 4px;font-size:16px}.s p{margin:4px 0;color:var(--mut);font-size:14px}
-.s a{color:var(--ink)}.s .err{color:var(--warn)}.s img{width:100%;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+.s a{color:var(--ink)}.s .err{color:var(--warn)}.s .fdetails{color:var(--mut);font-size:12px;overflow-wrap:anywhere}.s img{width:100%;border-radius:10px;border:1px solid var(--line);margin-top:8px}
 /* ÖV */
 .dep{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)}
 .dep:last-child{border-bottom:0}
@@ -323,7 +323,8 @@ function hitsHtml(woche) {
 function quellenHinweise(woche, kurz = false) {
   return woche.quellen.filter(q => q.fehler || q.hinweis).map(q => kurz
     ? `<div class="muted" style="margin-top:6px">⚠️ ${esc(q.name)}: ${esc(q.hinweis || q.fehler)}</div>`
-    : `<div class="card mfehler" style="--c:${q.farbe}">⚠️ <b>${esc(q.name)}:</b> ${esc(q.hinweis || q.fehler)}</div>`).join("");
+    : `<div class="card mfehler" style="--c:${q.farbe}">⚠️ <b>${esc(q.name)}:</b> ${esc(q.hinweis || q.fehler)}${
+        q.details ? '<div class="muted" style="margin-top:4px">Details unten unter «Infos, Originale &amp; Bestellung».</div>' : ""}</div>`).join("");
 }
 
 // Öffentliche Telefonnummern der Anbieter (für Reservation/Bestellung)
@@ -736,7 +737,8 @@ async function renderMenus(el) {
     const tel = TELEFON[q.id];
     h += `<div class="card s" style="--c:${q.farbe}"><h3>${esc(q.name)}</h3>
       ${q.info ? `<p>${esc(q.info)}</p>` : ""}${tel ? `<p><a href="${telHref(tel)}">📞 ${tel} anrufen</a></p>` : ""}
-      ${q.fehler ? `<p class="err">${esc(q.fehler)}</p>` : ""}<p>${links}</p>
+      ${q.hinweis || q.fehler ? `<p class="err">${esc(q.hinweis || q.fehler)}</p>` : ""}
+      ${q.details && q.details !== q.fehler ? `<p class="fdetails">Technische Meldung: ${esc(q.details)}</p>` : ""}<p>${links}</p>
       ${istHttps(q.bild) ? `<img loading="lazy" src="${esc(q.bild)}" alt="Menü ${esc(q.name)}">` : ""}</div>`;
   }
   h += "</details>";

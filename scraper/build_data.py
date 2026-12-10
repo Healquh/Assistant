@@ -16,21 +16,33 @@ import quellen  # noqa: E402
 ZIEL = os.path.join(os.path.dirname(__file__), "..", "site", "data", "menus.json")
 
 
-def alte_daten() -> dict:
-    """Bisherige menus.json als {(montag, quellen-id): quelle}; leer, wenn nicht vorhanden/lesbar."""
+def alte_daten() -> tuple[dict, str]:
+    """Bisherige menus.json als ({(montag, quellen-id): quelle}, aktualisiert); leer, wenn nicht vorhanden/lesbar."""
     try:
         with open(ZIEL, encoding="utf-8") as f:
             alt = json.load(f)
-        return {(w["montag"], q["id"]): q for w in alt["wochen"] for q in w["quellen"]}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {}
+        return {(w["montag"], q["id"]): q for w in alt["wochen"] for q in w["quellen"]}, str(alt.get("aktualisiert", ""))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}, ""
+
+
+WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+
+def stand_text(iso: str) -> str:
+    """"2026-12-07T08:45+01:00" -> "von Mo 07.12., 08:45" (unlesbar: "vom letzten Abruf")."""
+    try:
+        t = dt.datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return "vom letzten Abruf"
+    return f"von {WOCHENTAGE[t.weekday()]} {t:%d.%m.}, {t:%H:%M}"
 
 
 def main():
     jetzt = dt.datetime.now(ZoneInfo("Europe/Zurich"))
     heute = jetzt.date()
     montag = heute - dt.timedelta(days=heute.weekday())
-    alt = alte_daten()
+    alt, alt_stand = alte_daten()
     wochen = []
     for m in (montag, montag + dt.timedelta(days=7)):
         ergebnisse = quellen.hole_alle(m)   # Seiten/Bilder werden pro Lauf nur einmal geladen (Cache)
@@ -43,12 +55,17 @@ def main():
             vorher = alt.get((m.isoformat(), d["id"]))
             if not d["eintraege"] and not d["woche"] and vorher and (vorher.get("eintraege") or vorher.get("woche")):
                 print(f"{m}  {d['name']:16} nichts Neues ({d['fehler'] or 'leer'}) – bisherige Menüs behalten")
-                grund = d["fehler"]
+                grund, details = d["fehler"], d["details"]
                 d = dict(vorher)
+                d.setdefault("stand", alt_stand)
+                d.pop("hinweis", None)
+                d["details"] = ""
                 if grund:   # in der App sichtbar: Menü ist vom letzten erfolgreichen Abruf
-                    d["hinweis"] = f"Konnte nicht aktualisiert werden ({grund}) – angezeigt wird der letzte bekannte Stand."
+                    d["hinweis"] = f"{grund.rstrip('.')} – angezeigt wird der Stand {stand_text(d['stand'])}."
+                    d["details"] = details
             else:
                 d.pop("hinweis", None)
+                d["stand"] = jetzt.isoformat(timespec="minutes")
             daten.append(d)
         wochen.append({"montag": m.isoformat(), "quellen": daten})
         for q in daten:

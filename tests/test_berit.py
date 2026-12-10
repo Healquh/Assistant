@@ -182,5 +182,6 @@ def test_hole_alle_kaputte_quelle_blockiert_nicht(monkeypatch):
     monkeypatch.setattr(quellen, "QUELLEN", [lade_kaputt, lade_gut])
     r = quellen.hole_alle(dt.date(2026, 11, 30))
     assert [x.id for x in r] == ["kaputt", "gut"]
-    assert r[0].fehler == "Fehler beim Laden: Seite weg"
+    assert r[0].fehler == "Fehler beim Auslesen"          # kurz für die App
+    assert r[0].details == "RuntimeError: Seite weg"     # ganze Meldung unter "Infos"
     assert r[1].fehler == ""

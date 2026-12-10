@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 
 import requests
 
+import netz
+
 try:
     import pdfplumber
 except ImportError:  # pragma: no cover
@@ -53,7 +55,7 @@ class Menukarte:
 
 
 def finde_menukarten(seite: str = SEITE) -> list[Menukarte]:
-    html = requests.get(seite, headers=HEADERS, timeout=30).text
+    html = netz.hole(seite, HEADERS, 30).text
     # Die Akkordeon-Daten stehen escaped im RSC-Payload (self.__next_f.push(...)).
     text = html.replace('\\\\"', '"').replace('\\"', '"').replace("\\u0026", "&")
 
@@ -339,7 +341,7 @@ def main(argv=None):
         if not wochen:
             sys.exit("Keine Menükarten auf der Seite gefunden.")
         karte = wochen[0]
-        daten = requests.get(karte.url, headers=HEADERS, timeout=60).content
+        daten = netz.hole(karte.url, HEADERS, 60).content
 
     if a.raw:
         with pdfplumber.open(io.BytesIO(daten)) as pdf:

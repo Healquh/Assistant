@@ -23,6 +23,7 @@ from urllib.parse import urljoin
 import requests
 
 import berit_menu
+import netz
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (assistant-menu-reader)"}
 
@@ -46,7 +47,8 @@ class QuellenErgebnis:
     dokument: str = ""                                # PDF-Link
     eintraege: list[Eintrag] = field(default_factory=list)
     woche: list[Eintrag] = field(default_factory=list)  # gilt jeden Tag (z. B. Berit Wochenhit)
-    fehler: str = ""
+    fehler: str = ""                                  # kurze Meldung für die App
+    details: str = ""                                 # technischer Fehlertext (in der App unter "Infos")
 
 
 # --------------------------------------------------------------------------- #
@@ -59,7 +61,7 @@ def _berit_karten():
 
 @lru_cache(maxsize=None)
 def _download(url: str) -> bytes:
-    return requests.get(url, headers=HEADERS, timeout=60).content
+    return netz.hole(url, HEADERS, 60).content
 
 
 def lade_berit(montag: dt.date) -> QuellenErgebnis:
@@ -116,7 +118,7 @@ def _ziffern(s: str) -> str:
 
 @lru_cache(maxsize=None)
 def _gemsli_bilder() -> tuple[str, ...]:
-    seite = requests.get(GEMSLI_SEITE, headers=HEADERS, timeout=30).text
+    seite = netz.hole(GEMSLI_SEITE, HEADERS, 30).text
     bilder = []
     for m in re.finditer(r'<img[^>]+?src="([^"]+)"', seite):
         url = urljoin(GEMSLI_SEITE, html.unescape(m.group(1)))
@@ -227,5 +229,6 @@ def hole_alle(montag: dt.date) -> list[QuellenErgebnis]:
         except Exception as e:
             traceback.print_exc()
             name = f.__name__.replace("lade_", "")
-            ergebnisse.append(QuellenErgebnis(name, name.capitalize(), "#777", "", fehler=f"Fehler beim Laden: {e}"))
+            ergebnisse.append(QuellenErgebnis(name, name.capitalize(), "#777", "", fehler=netz.kurzer_fehler(e),
+                                              details=f"{type(e).__name__}: {e}"))
     return ergebnisse
