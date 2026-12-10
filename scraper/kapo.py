@@ -27,7 +27,7 @@ ANZAHL = 20
 
 
 def _text(fragment: str) -> str:
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment or ""))).replace("​", "").strip()
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment or ""))).replace("\u200b", "").strip()
 
 
 def meldungen(xml_text: str) -> list[dict]:

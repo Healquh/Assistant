@@ -94,7 +94,7 @@ def test_gemsli_bilder_sortiert_und_gefiltert(monkeypatch):
     class Antwort:
         text = seite
 
-    monkeypatch.setattr(quellen.requests, "get", lambda *a, **k: Antwort())
+    monkeypatch.setattr(quellen.netz.requests, "get", lambda *a, **k: Antwort())
     quellen._gemsli_bilder.cache_clear()
     try:
         assert quellen._gemsli_bilder() == (
@@ -115,7 +115,7 @@ def test_gemsli_bilder_neuer_versuch_wenn_seite_ohne_bild(monkeypatch):
         def __init__(self, text):
             self.text, self.status_code = text, 200
 
-    monkeypatch.setattr(quellen.requests, "get", lambda *a, **k: Antwort(antworten.pop(0)))
+    monkeypatch.setattr(quellen.netz.requests, "get", lambda *a, **k: Antwort(antworten.pop(0)))
     monkeypatch.setattr(quellen.netz.time, "sleep", pausen.append)
     quellen._gemsli_bilder.cache_clear()
     try:
@@ -131,7 +131,7 @@ def test_gemsli_bilder_bleibt_leer_nach_allen_versuchen(monkeypatch):
     class Antwort:
         text, status_code = "<p>keine Bilder</p>", 200
 
-    monkeypatch.setattr(quellen.requests, "get", lambda *a, **k: aufrufe.append(1) or Antwort())
+    monkeypatch.setattr(quellen.netz.requests, "get", lambda *a, **k: aufrufe.append(1) or Antwort())
     monkeypatch.setattr(quellen.netz.time, "sleep", lambda s: None)
     quellen._gemsli_bilder.cache_clear()
     try:

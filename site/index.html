@@ -170,9 +170,9 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
    Schnittstellen; nur die Menüs liest GitHub vorab aus (data/menus.json).
    ====================================================================== */
 const OEV_STATION = { id: "8589580", name: "St. Gallen, Guggeien" };
-// Ausweichziel, wenn (spät abends) kein Bus in nützlicher Zeit nach Guggeien fährt: von dort zu Fuss heim
 // Ziel für den SBB-Knopf auf der Startseite (Bushaltestelle beim Bahnhof, Linie 2 hält dort)
 const OEV_STADT = { id: "8574095", name: "St. Gallen, Bahnhof" };
+// Ausweichziel, wenn (spät abends) kein Bus in nützlicher Zeit nach Guggeien fährt: von dort zu Fuss heim
 const OEV_AUSWEICH = { id: "8580689", name: "Neudorf/Rorschacher Str.", fussMin: 18 };
 // Abfuhrdaten Stadt St.Gallen (Open Data). Strasse bestimmt das Abfuhrgebiet (Guggeienhof = Gebiet H).
 // bisStunde: Abholung zwischen 07:00 und 14:00 – bis 15:00 bleibt der heutige Termin stehen, danach der nächste
@@ -213,6 +213,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const parseISO = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
 const hhmm = d => d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
+// Kalendertage von heute bis d (0 = heute, 1 = morgen, -1 = gestern); rundet Sommerzeit-Tage mit 23/25 Std.
+const tageAb = d => Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
 const $ = id => document.getElementById(id);
 // Minuten anzeigen: "45′", ab 60 als "1h 05′"
 const dauerText = m => m < 60 ? `${m}′` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}′`;
@@ -379,9 +381,7 @@ async function ladeAbfall() {
 }
 
 function relTag(d) {
-  const h = new Date(); h.setHours(0,0,0,0);
-  const t = new Date(d); t.setHours(0,0,0,0);
-  const n = Math.round((t - h) / 86400000);
+  const n = tageAb(d);
   return n === 0 ? "heute" : n === 1 ? "morgen" : `in ${n} Tagen`;
 }
 const kurzDatum = d => d.toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "short" });
@@ -564,7 +564,7 @@ function schneeVorschau(v) {
   const summe = std.reduce((a, s) => a + s.cm, 0);
   if (summe < SCHNEE_CM) return "";
   const ab = std[0].von, bis = std[std.length - 1].bis;
-  const tag = d => { const n = Math.round((new Date(d).setHours(0,0,0,0) - new Date().setHours(0,0,0,0)) / 86400000);
+  const tag = d => { const n = tageAb(d);
                      return n === 0 ? "heute" : n === 1 ? "morgen" : d.toLocaleDateString("de-CH", { weekday: "short" }); };
   const menge = summe < 1 ? "wenig" : `ca. ${Math.round(summe)} cm`;
   const start = ab.getTime() <= jetzt ? "jetzt" : `${tag(ab)} ab ca. ${hhmm(ab)}`;
@@ -595,28 +595,31 @@ function htmlZuText(html) {           // Inhalt nur als Text übernehmen (kein f
 async function ladeNews() {
   if (newsCache && Date.now() - newsCache.t < 15 * 60000) return newsCache.d;
   const d = {};
+  let fehler = 0, letzterFehler;
   await Promise.all(NEWS.map(async n => {
-    if (n.json) {                      // fertig aufbereitete Datei (z. B. Kantonspolizei)
-      try {
+    try {
+      let liste;
+      if (n.json) {                      // fertig aufbereitete Datei (z. B. Kantonspolizei)
         const j = await holeJson(n.json + "?t=" + Date.now(), { cache: "no-store", merken: "news:" + n.id });
-        if (j.offline) d.offline = Math.min(d.offline || Infinity, j.offline);
-        d[n.id] = (j.meldungen || []).map(m => ({ quelle: n, titel: m.titel, link: m.link, zeit: new Date(m.zeit), lead: m.lead, bild: m.bild }));
-      } catch (e) { d[n.id] = []; }     // eine fehlende Quelle soll die anderen nicht verhindern
-      return;
-    }
-    const res = await odsQuery(n.ds, { select: "title,link,published,description,bild", order_by: "published desc", limit: 20 }, "news:" + n.id);
-    if (res.offline) d.offline = Math.min(d.offline || Infinity, res.offline);
-    d[n.id] = res.map(r => ({ quelle: n, titel: (r.title || "").replace(/\u200b/g, "").trim(), link: r.link, zeit: new Date(r.published),
-                   lead: htmlZuText(r.description), bild: r.bild && r.bild.url ? r.bild.url : "" }));
+        liste = (j.meldungen || []).map(m => ({ quelle: n, titel: m.titel, link: m.link, zeit: new Date(m.zeit), lead: m.lead, bild: m.bild }));
+        liste.offline = j.offline;
+      } else {
+        const res = await odsQuery(n.ds, { select: "title,link,published,description,bild", order_by: "published desc", limit: 20 }, "news:" + n.id);
+        liste = res.map(r => ({ quelle: n, titel: (r.title || "").replace(/\u200b/g, "").trim(), link: r.link, zeit: new Date(r.published),
+                                lead: htmlZuText(r.description), bild: r.bild && r.bild.url ? r.bild.url : "" }));
+        liste.offline = res.offline;
+      }
+      if (liste.offline) d.offline = Math.min(d.offline || Infinity, liste.offline);
+      d[n.id] = liste;
+    } catch (e) { d[n.id] = []; fehler++; letzterFehler = e; }   // eine fehlende Quelle soll die anderen nicht verhindern
   }));
-  newsCache = { t: d.offline ? 0 : Date.now(), d };   // offline-Daten: beim n\u00e4chsten Mal neu versuchen
+  if (fehler === NEWS.length) throw letzterFehler;                  // gar nichts geladen
+  newsCache = { t: d.offline || fehler ? 0 : Date.now(), d };        // offline/unvollst\u00e4ndig: beim n\u00e4chsten Mal neu versuchen
   return d;
 }
 
 const newsDatum = d => {
-  const h = new Date(); h.setHours(0,0,0,0);
-  const t = new Date(d); t.setHours(0,0,0,0);
-  const n = Math.round((h - t) / 86400000);
+  const n = -tageAb(d);
   return n === 0 ? "heute, " + hhmm(d) : n === 1 ? "gestern, " + hhmm(d) : d.toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "short" });
 };
 const istHttps = u => /^https:\/\//i.test(u || "");

@@ -20,8 +20,6 @@ import re
 import sys
 from dataclasses import dataclass, field
 
-import requests
-
 import netz
 
 try:

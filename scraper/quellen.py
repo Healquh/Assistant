@@ -20,8 +20,6 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from urllib.parse import urljoin
 
-import requests
-
 import berit_menu
 import netz
 

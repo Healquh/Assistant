@@ -124,7 +124,7 @@ def test_finde_menukarten(monkeypatch):
             r'\"url\":\"https://example.org/files/woche.pdf?v=1\"},'
             r'{\"title\":\"Getränkekarte\",\"url\":\"https://example.org/files/getraenke.pdf\"},'
             r'{\"title\":\"Wochenmenü 30.11.26\",\"url\":\"https://example.org/files/woche.pdf?v=2\"}"])')
-    monkeypatch.setattr(bm.requests, "get", lambda *a, **k: _Antwort(html))
+    monkeypatch.setattr(bm.netz.requests, "get", lambda *a, **k: _Antwort(html))
     karten = bm.finde_menukarten()
     assert karten == [
         bm.Menukarte("Wochenmenü 30.11.26", "https://example.org/files/woche.pdf?v=1", dt.date(2026, 11, 30)),
@@ -134,7 +134,7 @@ def test_finde_menukarten(monkeypatch):
 
 def test_finde_menukarten_fallback(monkeypatch):
     html = '<a href="https://example.org/files/menu.pdf">Menü</a>'
-    monkeypatch.setattr(bm.requests, "get", lambda *a, **k: _Antwort(html))
+    monkeypatch.setattr(bm.netz.requests, "get", lambda *a, **k: _Antwort(html))
     assert bm.finde_menukarten() == [bm.Menukarte("menu.pdf", "https://example.org/files/menu.pdf", None)]
 
 
