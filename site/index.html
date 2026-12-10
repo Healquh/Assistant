@@ -150,6 +150,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 
 <main>
   <section class="view" id="view-heute"></section>
+  <section class="view" id="view-home"></section>
   <section class="view" id="view-menus"></section>
   <section class="view" id="view-oev"></section>
   <section class="view" id="view-wetter"></section>
@@ -161,9 +162,9 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 
 <script>
 /* ======================================================================
-   Assistant – Startseite, Menüs, ÖV, Wetter, News, Abfuhr.
+   Assistant – Startseite, Home, Menüs, ÖV, Wetter, News, Abfuhr.
    Jeder Reiter ist ein Eintrag in MODULE (id, Titel, render(), optional verlassen()).
-   Neue Reiter (z. B. Licht) dort ergänzen. Alle Daten kommen live aus offenen
+   Neue Reiter dort ergänzen. Alle Daten kommen live aus offenen
    Schnittstellen; nur die Menüs liest GitHub vorab aus (data/menus.json).
    ====================================================================== */
 const OEV_STATION = { id: "8589580", name: "St. Gallen, Guggeien" };
@@ -217,7 +218,9 @@ const minText = m => (m <= 0 ? "jetzt" : dauerText(m));   // Zeit bis zur Abfahr
 const tzZeit = s => new Date(String(s).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));   // "+0100" -> "+01:00"
 
 const ICONS = {
-  heute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
+  // Heute = App-Symbol (offener Kreis mit rotem Punkt), Home = Haus
+  heute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19.73 9.93A8 8 0 1 1 14.07 4.27"/><circle cx="17.66" cy="6.34" r="2.4" fill="#e5352b" stroke="none"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>',
   menus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1.5 3 3.5 3"/></svg>',
   wetter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 1 1 .6-7.95A5.5 5.5 0 0 1 18.4 11 3.5 3.5 0 0 1 17.5 18z"/></svg>',
   news: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
@@ -227,6 +230,7 @@ const ICONS = {
 
 const MODULE = [
   { id: "heute", titel: "Heute",        tab: "Heute", render: renderHeute, verlassen: stopTimer },
+  { id: "home",  titel: "Home",         tab: "Home",  render: renderHome },
   { id: "menus", titel: "Mittagsmenüs", tab: "Menüs", render: renderMenus },
   { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev,   verlassen: () => { stopTimer(); oevLauf++; } },
   { id: "wetter", titel: "Wetter",      tab: "Wetter", render: renderWetter },
@@ -609,6 +613,13 @@ function newsItem(x, mitBild) {
     ${mitBild && x.bild ? `<img loading="lazy" src="${esc(sichereUrl(x.bild))}" alt="">` : ""}
     <div><div class="n">${esc(x.quelle.name)} · ${newsDatum(x.zeit)}</div><div class="nt">${esc(x.titel)}</div>
     ${mitBild && x.lead ? `<div class="nl">${esc(x.lead)}</div>` : ""}</div></a>`;
+}
+
+/* ---- Home (Hausautomation auf dem Raspberry Pi) – noch im Aufbau ---- */
+function renderHome(el) {
+  if (istAktiv("home")) $("subtitle").textContent = "Raspberry Pi";
+  el.innerHTML = `<div class="card"><h3>🏠 Hausautomation</h3>
+    <p class="muted">Hier erscheinen bald Geräte und Werte vom Raspberry Pi (z. B. Licht, Temperatur, Steckdosen).</p></div>`;
 }
 
 async function renderNews(el) {
