@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-10T07:20+01:00",
+ "aktualisiert": "2026-12-10T09:55+01:00",
  "wochen": [
   {
    "montag": "2026-12-07",
@@ -148,7 +148,9 @@
        "rubrik": "Wochenhit"
       }
      ],
-     "fehler": ""
+     "fehler": "",
+     "details": "",
+     "stand": "2026-12-10T09:55+01:00"
     },
     {
      "id": "gemsli",
@@ -179,7 +181,9 @@
       }
      ],
      "woche": [],
-     "fehler": ""
+     "fehler": "",
+     "details": "",
+     "stand": "2026-12-10T09:55+01:00"
     }
    ]
   },
@@ -330,7 +334,9 @@
        "rubrik": "Wochenhit"
       }
      ],
-     "fehler": ""
+     "fehler": "",
+     "details": "",
+     "stand": "2026-12-10T09:55+01:00"
     },
     {
      "id": "gemsli",
@@ -342,7 +348,9 @@
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "Für diese Woche ist noch kein Menü online."
+     "fehler": "Für diese Woche ist noch kein Menü online.",
+     "details": "",
+     "stand": "2026-12-10T09:55+01:00"
     }
    ]
   }
