@@ -105,6 +105,42 @@ def test_gemsli_bilder_sortiert_und_gefiltert(monkeypatch):
         quellen._gemsli_bilder.cache_clear()
 
 
+def test_gemsli_bilder_neuer_versuch_wenn_seite_ohne_bild(monkeypatch):
+    # erster Abruf: Seite ohne Menübild (nur Logo), zweiter Abruf: Bild wieder da
+    antworten = ['<img src="/wp-content/uploads/2024/01/Gemsli_logo.png">',
+                 '<img src="/wp-content/uploads/2026/12/Wochenmenu.png">']
+    pausen = []
+
+    class Antwort:
+        def __init__(self, text):
+            self.text, self.status_code = text, 200
+
+    monkeypatch.setattr(quellen.requests, "get", lambda *a, **k: Antwort(antworten.pop(0)))
+    monkeypatch.setattr(quellen.netz.time, "sleep", pausen.append)
+    quellen._gemsli_bilder.cache_clear()
+    try:
+        assert quellen._gemsli_bilder() == ("https://gemsli-teufen.ch/wp-content/uploads/2026/12/Wochenmenu.png",)
+        assert pausen == [quellen.netz.PAUSEN[0]]
+    finally:
+        quellen._gemsli_bilder.cache_clear()
+
+
+def test_gemsli_bilder_bleibt_leer_nach_allen_versuchen(monkeypatch):
+    aufrufe = []
+
+    class Antwort:
+        text, status_code = "<p>keine Bilder</p>", 200
+
+    monkeypatch.setattr(quellen.requests, "get", lambda *a, **k: aufrufe.append(1) or Antwort())
+    monkeypatch.setattr(quellen.netz.time, "sleep", lambda s: None)
+    quellen._gemsli_bilder.cache_clear()
+    try:
+        assert quellen._gemsli_bilder() == ()
+        assert len(aufrufe) == len(quellen.netz.PAUSEN) + 1
+    finally:
+        quellen._gemsli_bilder.cache_clear()
+
+
 def test_lade_gemsli_mit_texterkennung(monkeypatch):
     monkeypatch.setattr(quellen, "_gemsli_bilder", lambda: ("leer.png", "menu.png"))
     monkeypatch.setattr(quellen.shutil, "which", lambda name: "tesseract")
@@ -156,4 +192,4 @@ def test_lade_gemsli_ohne_texterkennung(monkeypatch):
 def test_lade_gemsli_ohne_bild(monkeypatch):
     monkeypatch.setattr(quellen, "_gemsli_bilder", lambda: ())
     r = quellen.lade_gemsli(MONTAG)
-    assert r.fehler == "Kein Menübild auf der Seite gefunden."
+    assert r.fehler == "Kein Menübild gefunden"

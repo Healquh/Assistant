@@ -42,6 +42,10 @@ jobs:
       - name: Menüs auslesen
         run: python scraper/build_data.py
 
+      - name: Meldungen der Kantonspolizei
+        # nicht im Repository gespeichert (ändert sich oft), nur veröffentlicht; Fehler behalten die alte Datei
+        run: python scraper/kapo.py
+
       - name: Daten im Repository sichern
         # hält das Repository aktiv (GitHub pausiert Zeitpläne sonst nach 60 Tagen ohne Aktivität)
         run: |

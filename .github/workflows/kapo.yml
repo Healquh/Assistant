@@ -1,0 +1,43 @@
+name: Kantonspolizei-Meldungen aktualisieren
+
+# Holt stündlich die Medienmitteilungen der Kantonspolizei (RSS von sg.ch) und veröffentlicht die App neu.
+# Liest keine Menüs aus und speichert nichts im Repository (site/data/kapo.json wird nur veröffentlicht).
+on:
+  schedule:
+    - cron: "11 5-21 * * *"   # stündlich, ca. 06–22 Uhr Schweizer Zeit (Winter)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages                # nicht gleichzeitig mit dem Menü-Ablauf veröffentlichen
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Meldungen der Kantonspolizei
+        run: python scraper/kapo.py
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

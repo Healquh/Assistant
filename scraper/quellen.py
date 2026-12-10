@@ -118,7 +118,19 @@ def _ziffern(s: str) -> str:
 
 @lru_cache(maxsize=None)
 def _gemsli_bilder() -> tuple[str, ...]:
-    seite = netz.hole(GEMSLI_SEITE, HEADERS, 30).text
+    # Die Seite kommt gelegentlich ohne Menübild zurück (z. B. während sie bearbeitet wird oder aus einem
+    # Zwischenspeicher) -> wie bei Netzfehlern nach einer Pause nochmals laden.
+    for pause in (*netz.PAUSEN, None):
+        seite = netz.hole(GEMSLI_SEITE, HEADERS, 30).text
+        bilder = _gemsli_bilder_aus(seite)
+        if bilder or pause is None:
+            break
+        print(f"  Gemsli: kein Menübild auf der Seite ({len(seite)} Zeichen) – neuer Versuch in {pause} s")
+        netz.time.sleep(pause)
+    return bilder
+
+
+def _gemsli_bilder_aus(seite: str) -> tuple[str, ...]:
     bilder = []
     for m in re.finditer(r'<img[^>]+?src="([^"]+)"', seite):
         url = urljoin(GEMSLI_SEITE, html.unescape(m.group(1)))
@@ -150,7 +162,7 @@ def lade_gemsli(montag: dt.date) -> QuellenErgebnis:
                         info="Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00")
     bilder = _gemsli_bilder()
     if not bilder:
-        r.fehler = "Kein Menübild auf der Seite gefunden."
+        r.fehler = "Kein Menübild gefunden"
         return r
     r.bild = bilder[0]
     if not shutil.which("tesseract"):

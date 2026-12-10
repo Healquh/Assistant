@@ -43,7 +43,7 @@ nav.tabs button.on{color:var(--ink);font-weight:600}
 
 .dish{margin:5px 0}.dish .p{color:var(--mut);font-size:13.5px;white-space:nowrap}
 .none{color:var(--mut);font-style:italic;font-size:14px;margin-top:10px}
-.stick{position:sticky;top:var(--hh,64px);z-index:4;background:var(--bg);margin:0 -14px 4px;padding:6px 14px 8px}
+.stick{position:sticky;top:calc(var(--hh,64px) - 1px);z-index:4;background:var(--bg);margin:0 -14px 4px;padding:6px 14px 8px}
 .stick .card{margin-bottom:6px;box-shadow:0 4px 12px rgba(0,0,0,.06)}
 .day{scroll-margin-top:calc(var(--hh,64px) + var(--sh,0px) + 8px)}
 .hit{border-left:6px solid var(--c);padding:10px 14px}
@@ -84,6 +84,7 @@ details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut)
 .abf .gross{font-size:21px;font-weight:700;margin:2px 0}
 .abf.bald,.abrow.bald{background:color-mix(in srgb,var(--c) 18%,var(--card));border-color:var(--c)}
 .oevknoepfe{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.oevknoepfe.stick{margin:0 -14px 8px}   /* Knöpfe bleiben beim Scrollen oben sichtbar */
 .oevknoepfe button{font:inherit;border-radius:14px;padding:12px;font-weight:600;border:1px solid var(--line)}
 .oevknoepfe .gross{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:16px}
 .oevknoepfe .zweit{background:var(--card);color:var(--ink);font-size:15px}
@@ -107,6 +108,7 @@ details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut)
 #view-heute .card{padding:10px 13px;margin-bottom:7px;border-radius:14px}
 #view-heute .ch h2{font-size:15px}#view-heute .ch a{font-size:13px}
 #view-heute .muted{font-size:12px}
+.einzeilig{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #view-heute .dep{padding:6px 0}#view-heute .line{font-size:13px;min-width:32px;padding:2px 6px}
 #view-heute .when b{font-size:17px}#view-heute .when .t{font-size:11.5px}
 #view-heute .hit{padding:8px 12px}#view-heute .hit .g{font-size:14.5px;margin-top:1px}
@@ -253,6 +255,7 @@ function zeige(id) {
   history.replaceState(null, "", "#" + m.id);
   scrollTo(0, 0);
   m.render($("view-" + m.id));
+  masse();                       // Header-Höhe für fixierte Bereiche (Menüs, ÖV)
 }
 $("tabs").innerHTML = MODULE.map(m => `<button data-id="${m.id}">${ICONS[m.id] || ""}${esc(m.tab)}</button>`).join("");
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) zeige(b.dataset.id); });
@@ -326,9 +329,10 @@ function hitsHtml(woche) {
 // Probleme beim Auslesen direkt beim Menü zeigen (Fehler, oder: alte Menüs behalten, weil neue nicht abrufbar)
 function quellenHinweise(woche, kurz = false) {
   return woche.quellen.filter(q => q.fehler || q.hinweis).map(q => kurz
-    ? `<div class="muted" style="margin-top:6px">⚠️ ${esc(q.name)}: ${esc(q.hinweis || q.fehler)}</div>`
+    // Startseite: einzeilig (Kurzname, notfalls mit «…» abgeschnitten); ganzer Text im Menü-Tab
+    ? `<div class="muted einzeilig" style="margin-top:6px">⚠️ ${esc(q.name.split(" ")[0])}: ${esc(q.hinweis || q.fehler)}</div>`
     : `<div class="card mfehler" style="--c:${q.farbe}">⚠️ <b>${esc(q.name)}:</b> ${esc(q.hinweis || q.fehler)}${
-        q.details ? '<div class="muted" style="margin-top:4px">Details unten unter «Infos, Originale &amp; Bestellung».</div>' : ""}</div>`).join("");
+        q.details ? ' <span class="muted">· Details unten unter «Infos» ↓</span>' : ""}</div>`).join("");
 }
 
 // Öffentliche Telefonnummern der Anbieter (für Reservation/Bestellung)
@@ -577,6 +581,8 @@ function wetterHeader(v) {
 const NEWS = [
   { id: "stadt",   name: "Stadtverwaltung", ds: "newsfeed-stadtverwaltung-stgallen", farbe: "#2f7d5b" },
   { id: "polizei", name: "Stadtpolizei",    ds: "newsfeed-stadtpolizei-stgallen-medienmitteilungen", farbe: "#2f4fa0" },
+  // sg.ch erlaubt keinen direkten Abruf aus dem Browser -> GitHub legt den RSS-Feed stündlich als JSON ab (scraper/kapo.py)
+  { id: "kapo",    name: "Kantonspolizei",  json: "data/kapo.json", farbe: "#7b4fa0", quelle: "sg.ch (Kantonspolizei St.Gallen)" },
 ];
 let newsCache = null, newsFilter = "stadt";
 
@@ -590,6 +596,14 @@ async function ladeNews() {
   if (newsCache && Date.now() - newsCache.t < 15 * 60000) return newsCache.d;
   const d = {};
   await Promise.all(NEWS.map(async n => {
+    if (n.json) {                      // fertig aufbereitete Datei (z. B. Kantonspolizei)
+      try {
+        const j = await holeJson(n.json + "?t=" + Date.now(), { cache: "no-store", merken: "news:" + n.id });
+        if (j.offline) d.offline = Math.min(d.offline || Infinity, j.offline);
+        d[n.id] = (j.meldungen || []).map(m => ({ quelle: n, titel: m.titel, link: m.link, zeit: new Date(m.zeit), lead: m.lead, bild: m.bild }));
+      } catch (e) { d[n.id] = []; }     // eine fehlende Quelle soll die anderen nicht verhindern
+      return;
+    }
     const res = await odsQuery(n.ds, { select: "title,link,published,description,bild", order_by: "published desc", limit: 20 }, "news:" + n.id);
     if (res.offline) d.offline = Math.min(d.offline || Infinity, res.offline);
     d[n.id] = res.map(r => ({ quelle: n, titel: (r.title || "").replace(/\u200b/g, "").trim(), link: r.link, zeit: new Date(r.published),
@@ -631,12 +645,12 @@ async function renderNews(el) {
   if (istAktiv("news")) $("subtitle").textContent = "Medienmitteilungen · " + n.name;
   el.innerHTML = offlineHtml(d.offline) + '<div class="chips">' + NEWS.map(x => `<button class="chip ${x.id === newsFilter ? "on" : ""}" data-n="${x.id}">${esc(x.name)}</button>`).join("") + "</div>" +
     '<div class="card nlist">' + (d[n.id].map(x => newsItem(x, true)).join("") || '<p class="muted">Keine Mitteilungen.</p>') + "</div>" +
-    '<p class="muted" style="margin:4px 4px 0">Quelle: Open Data Stadt St.Gallen · Tippen öffnet die Mitteilung</p>';
+    `<p class="muted" style="margin:4px 4px 0">Quelle: ${esc(n.quelle || "Open Data Stadt St.Gallen")} · Tippen öffnet die Mitteilung</p>`;
   el.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { newsFilter = b.dataset.n; renderNews(el); scrollTo(0, 0); });
 }
 
 function newsKachel(d) {
-  const alle = NEWS.map(n => (d[n.id] || [])[0]).filter(Boolean);   // je die neueste Mitteilung von Stadt und Polizei
+  const alle = NEWS.map(n => (d[n.id] || [])[0]).filter(Boolean);   // je die neueste Mitteilung von Stadt, Stadt- und Kantonspolizei
   return `<div class="card"><div class="ch"><h2>Neuigkeiten</h2><a href="#news" data-goto="news">Alle →</a></div>
     <div class="nlist">${alle.map(x => newsItem(x, false)).join("")}</div></div>`;
 }
@@ -728,8 +742,9 @@ async function renderMenus(el) {
       `<button class="chip ${i === wochenIndex ? "on" : ""}" data-w="${i}">${i === 0 ? "Diese Woche" : "Nächste Woche"}</button>`).join("") + "</div>";
   }
   const hits = hitsHtml(woche);
-  if (hits) h += `<div class="stick">${hits}</div>`;
-  h += quellenHinweise(woche);
+  // Meldungen (z. B. "Website nicht erreichbar") bleiben mit dem Wochenhit oben fixiert sichtbar
+  const meldungen = quellenHinweise(woche);
+  if (hits || meldungen) h += `<div class="stick">${hits}${meldungen}</div>`;
   const daten = new Set(woche.quellen.flatMap(q => q.eintraege.map(e => e.datum)));
   const tage = [...daten].some(d => parseISO(d).getDay() % 6 === 0) ? 7 : 5;
   for (let i = 0; i < tage; i++) {
@@ -764,7 +779,8 @@ async function renderMenus(el) {
 
 function masse() {
   const r = document.documentElement.style;
-  r.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
+  // genaue (nicht gerundete) Höhe, sonst bleibt auf dem Handy ein Spalt unter dem Header
+  r.setProperty("--hh", document.querySelector("header").getBoundingClientRect().height + "px");
   const st = document.querySelector(".view.on .stick");
   r.setProperty("--sh", (st ? st.offsetHeight : 0) + "px");
 }
@@ -917,7 +933,7 @@ async function renderOev(el) {
   stopTimer();
   const lauf = ++oevLauf, gueltig = () => lauf === oevLauf;
   const starteTimer = (f, ms) => { if (gueltig()) { stopTimer(); timer = setInterval(f, ms); } };
-  const knoepfe = `<div class="oevknoepfe">
+  const knoepfe = `<div class="oevknoepfe stick">
       <button class="gross" id="btnHeim">🏠 Nach Hause</button>
       <button class="zweit" id="btnWechsel">📍 Haltestelle wechseln</button></div>`;
   const binde = () => {

@@ -1,7 +1,7 @@
 // Offline-Unterstützung: App-Hülle cachen, eigene Dateien zuerst frisch aus dem Netz holen.
 // Bei schlechtem Empfang nicht endlos warten: nach NETZ_WARTEN die gespeicherte Version nehmen.
 // Fremde Schnittstellen (ÖV, Wetter, Stadt, Karte) laufen nicht hier durch (die App merkt sie sich selbst).
-const CACHE = "assistant-v32";
+const CACHE = "assistant-v35";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/favicon.png"];
 const NETZ_WARTEN = 4000;
 

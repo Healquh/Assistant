@@ -61,7 +61,7 @@ def test_bisherige_menues_bleiben_wenn_nichts_neues(monkeypatch, tmp_path):
     assert q1["eintraege"] == [alt_gericht]    # behalten
     assert q1["fehler"] == ""
     # kurz in der App, mit Zeitpunkt des letzten erfolgreichen Abrufs
-    assert q1["hinweis"] == "Website nicht erreichbar – angezeigt wird der Stand von Mo 07.12., 08:45."
+    assert q1["hinweis"] == "Website nicht erreichbar · Stand Mo 07.12. 08:45"
     assert q1["details"] == "ConnectionError: Failed to resolve 'example.org'"
     assert w2["quellen"][0]["eintraege"] == []                # nächste Woche: nichts Altes vorhanden
     assert w2["quellen"][0]["fehler"] == "Website nicht erreichbar"
@@ -89,9 +89,10 @@ def test_erfolgreicher_abruf_entfernt_alten_hinweis(monkeypatch, tmp_path):
 
 
 def test_stand_text():
-    assert build_data.stand_text("2026-12-08T10:41+01:00") == "von Di 08.12., 10:41"
-    assert build_data.stand_text("x") == "vom letzten Abruf"
-    assert build_data.stand_text(None) == "vom letzten Abruf"
+    assert build_data.stand_text("2026-12-08T10:41+01:00") == "Di 08.12. 10:41"
+    assert build_data.stand_text("2026-12-08T10:41+01:00", dt.date(2026, 12, 8)) == "10:41"   # heute: nur Zeit
+    assert build_data.stand_text("x") == ""
+    assert build_data.stand_text(None) == ""
 
 
 def test_kaputte_alte_datei_stoert_nicht(monkeypatch, tmp_path):

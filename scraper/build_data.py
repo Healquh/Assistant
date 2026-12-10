@@ -29,13 +29,15 @@ def alte_daten() -> tuple[dict, str]:
 WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
 
-def stand_text(iso: str) -> str:
-    """"2026-12-07T08:45+01:00" -> "von Mo 07.12., 08:45" (unlesbar: "vom letzten Abruf")."""
+def stand_text(iso: str, heute: dt.date | None = None) -> str:
+    """"2026-12-07T08:45+01:00" -> "Mo 07.12. 08:45", vom selben Tag nur "08:45" (unlesbar: "")."""
     try:
         t = dt.datetime.fromisoformat(iso)
     except (TypeError, ValueError):
-        return "vom letzten Abruf"
-    return f"von {WOCHENTAGE[t.weekday()]} {t:%d.%m.}, {t:%H:%M}"
+        return ""
+    if t.date() == heute:
+        return f"{t:%H:%M}"
+    return f"{WOCHENTAGE[t.weekday()]} {t:%d.%m.} {t:%H:%M}"
 
 
 def main():
@@ -61,7 +63,9 @@ def main():
                 d.pop("hinweis", None)
                 d["details"] = ""
                 if grund:   # in der App sichtbar: Menü ist vom letzten erfolgreichen Abruf
-                    d["hinweis"] = f"{grund.rstrip('.')} – angezeigt wird der Stand {stand_text(d['stand'])}."
+                    # kurz (einzeilig in der App): "Website nicht erreichbar · Stand Mo 07.12. 08:45"
+                    stand = stand_text(d['stand'], heute)
+                    d["hinweis"] = f"{grund.rstrip('.')} · " + (f"Stand {stand}" if stand else "alter Stand")
                     d["details"] = details
             else:
                 d.pop("hinweis", None)
