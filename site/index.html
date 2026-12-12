@@ -144,6 +144,7 @@ a.kal{color:inherit;text-decoration:none;cursor:pointer}
 button.reload{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:3px 11px;font:inherit;font-size:13px;line-height:20px}
 /* Home */
 .hk{font:inherit;border-radius:14px;padding:12px;font-weight:600;border:1px solid var(--line);flex:1}
+.hk{text-align:center;text-decoration:none}
 .hk.gross{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hk.zweit{background:var(--card);color:var(--ink)}
 .hk:disabled{opacity:.55}
 .hknoepfe{display:flex;gap:8px;margin-top:12px}
@@ -733,6 +734,11 @@ function renderHome(el) {
   timer = setInterval(() => istAktiv("home") && !lichtFenster && !lichtDruck && homeLaden(el), 10000);
 }
 
+// Öffnet die Tailscale-App (verbinden muss man dort selbst – eine Web-App darf kein VPN starten).
+// Nach der Rückkehr lädt der Home-Tab von selbst neu. Ohne Tailscale-App: Play Store.
+const TAILSCALE_OEFFNEN = "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.tailscale.ipn;"
+  + "S.browser_fallback_url=" + encodeURIComponent("https://play.google.com/store/apps/details?id=com.tailscale.ipn") + ";end";
+
 async function homeLaden(el) {
   const lauf = ++homeLauf;
   let st, klima;
@@ -742,7 +748,8 @@ async function homeLaden(el) {
     el.innerHTML = `<div class="card"><p class="err">${e.message === "token"
       ? "Der Zugriffstoken gilt nicht mehr. Bitte neu einrichten."
       : "Der Pi ist nicht erreichbar. Ist Tailscale auf dem Handy verbunden?"}</p>
-      <div class="hknoepfe"><button class="hk zweit" id="haNeu">Erneut versuchen</button></div></div>` + homeFuss();
+      <div class="hknoepfe">${e.message !== "token" && /Android/i.test(navigator.userAgent)
+        ? `<a class="hk gross" href="${TAILSCALE_OEFFNEN}">Tailscale öffnen</a>` : ""}<button class="hk zweit" id="haNeu">Erneut versuchen</button></div></div>` + homeFuss();
     $("haNeu").onclick = () => renderHome(el);
     homeFussAktiv(el);
     return;
