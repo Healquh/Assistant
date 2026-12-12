@@ -5,7 +5,7 @@ Persönliche Web-App fürs Handy (St. Gallen, Guggeien):
 | Reiter | Inhalt | Quelle |
 |---|---|---|
 | **Heute** | Datum + Wetter, nächste 2 Busse, Wochenhit + Mittagsmenüs, neueste Mitteilungen, nächste Abfuhr | alle unten |
-| **Home** | Platzhalter für die Hausautomation (Raspberry Pi, Home Assistant) | – |
+| **Home** | Fernseher (Plex starten, ausschalten), PC-Status und Raumklima aus Home Assistant auf dem Raspberry Pi – unterwegs über Tailscale; Adresse und Token nur auf dem Handy gespeichert | Home Assistant (eigener Pi) |
 | **Menüs** | Wochenmenüs Berit Speicher (PDF, inkl. Wochenhit) und Gemsli Teufen (Menübild, Texterkennung) | von GitHub vorab ausgelesen |
 | **ÖV** | Abfahrten Guggeien, „Nach Hause“ (inkl. schnellste Route und Ausweichziel Neudorf), Haltestelle wechseln, Karte | transport.opendata.ch, swisstopo |
 | **Wetter** | Jetzt, Stunden, 6 Tage; Regenmessung und Wetterstation der Stadt | Open-Meteo, Open Data Stadt St.Gallen |
