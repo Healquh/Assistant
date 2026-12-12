@@ -178,11 +178,12 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .regler::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #1f2421}
 .hfeld .hellregler{background:linear-gradient(90deg,#3b3a36,#ffd58a)}
 .kelvin{margin-top:6px;background:linear-gradient(90deg,#ffa848,#fff1dc 55%,#d8e6ff)}
-#hzahn{background:none;border:0;padding:4px;color:var(--mut);display:flex}#hzahn svg{width:24px;height:24px}#hzahn.on{color:var(--ink)}
+#hzahn{background:none;border:0;padding:4px;color:var(--mut);display:flex}#hzahn[hidden]{display:none}#hzahn svg{width:24px;height:24px}#hzahn.on{color:var(--ink)}
 .einst{padding:12px 0;border-top:1px solid var(--line)}.einst:first-of-type{border-top:0}
 .einst p{margin:6px 0 0}.einst.gespeichert .wert{color:#1f7a3a}
 .stepper{display:flex;align-items:center;gap:10px}.stepper span{min-width:62px;text-align:center}
 .stepper button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:20px;line-height:1}
+.scanbild{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#000;margin:10px 0 6px}
 .farbcode{display:flex;gap:8px;margin:12px 0 4px}
 .farbcode input{flex:1;min-width:0;font:inherit;font-family:ui-monospace,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-transform:uppercase}
 .farbcode input.falsch{border-color:var(--warn)}.farbcode .hk{flex:none;padding:10px 12px;font-size:14px}
@@ -1090,20 +1091,55 @@ function homeFussAktiv(el) {
   };
 }
 
+// QR-Code mit der Kamera lesen (Chrome/Android: BarcodeDetector). Das Bild bleibt auf dem Handy.
+async function qrScannen(fertig, fehler) {
+  let strom;
+  try { strom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }); }
+  catch (e) { fehler("Kein Zugriff auf die Kamera – bitte in den Einstellungen erlauben."); return; }
+  const d = document.createElement("dialog");
+  d.className = "lichtfenster";
+  d.innerHTML = `<div class="ch"><h2>📷 QR-Code scannen</h2><button class="zu" aria-label="Schliessen">✕</button></div>
+    <video class="scanbild" playsinline muted></video><p class="muted">Halte die Kamera auf den QR-Code des Tokens.</p>`;
+  document.body.appendChild(d);
+  const video = d.querySelector("video"), leser = new BarcodeDetector({ formats: ["qr_code"] });
+  let aktiv = true;
+  d.onclose = () => { aktiv = false; strom.getTracks().forEach(t => t.stop()); d.remove(); };
+  d.querySelector(".zu").onclick = () => d.close();
+  video.srcObject = strom;
+  d.showModal();
+  video.play().catch(() => {});        // nicht darauf warten – sonst hängt es, falls das Video nicht sofort startet
+  while (aktiv) {
+    try {
+      const treffer = await leser.detect(video);
+      if (treffer.length && treffer[0].rawValue) { fertig(treffer[0].rawValue.trim()); d.close(); return; }
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 250));
+  }
+}
+
+// Einrichten: Eingaben als Entwurf merken – beim Wechsel in eine andere App (Token kopieren) zeichnet die App
+// den Reiter neu und die Felder wären sonst leer. Der Entwurf wird nach dem Verbinden gelöscht.
 function homeEinrichten(el) {
+  const entwurf = (() => { try { return JSON.parse(localStorage.getItem("ha-entwurf") || "{}"); } catch (e) { return {}; } })();
   el.innerHTML = `<div class="card"><h2 class="hh">🏠 Mit Home Assistant verbinden</h2>
     <p class="muted">Adresse und Token werden nur auf diesem Gerät gespeichert. Den Token erstellst du in Home Assistant unter
       <b>Profil → Sicherheit → Langlebige Zugriffstoken</b>.</p>
     <label class="hfeld">Adresse<input id="haUrl" type="url" placeholder="https://homeassistant.….ts.net" autocomplete="off"></label>
     <label class="hfeld">Zugriffstoken<input id="haToken" type="password" autocomplete="off"></label>
+    ${"BarcodeDetector" in window ? '<div class="hknoepfe" style="margin-top:0"><button class="hk zweit" id="haScan">📷 Token per QR-Code scannen</button></div>' : ""}
     <p class="err" id="haFehler"></p>
     <div class="hknoepfe"><button class="hk gross" id="haSpeichern">Verbinden</button></div></div>`;
+  const merken = () => { try { localStorage.setItem("ha-entwurf", JSON.stringify({ url: $("haUrl").value, token: $("haToken").value })); } catch (e) {} };
+  $("haUrl").value = entwurf.url || ""; $("haToken").value = entwurf.token || "";
+  $("haUrl").oninput = $("haToken").oninput = merken;
+  if ($("haScan")) $("haScan").onclick = () => qrScannen(text => { $("haToken").value = text; merken(); $("haFehler").textContent = ""; },
+                                                     f => { $("haFehler").textContent = f; });
   $("haSpeichern").onclick = async () => {
     const url = $("haUrl").value.trim().replace(/\/+$/, ""), token = $("haToken").value.trim();
     if (!/^https:\/\//.test(url) || !token) { $("haFehler").textContent = "Bitte https-Adresse und Token eingeben."; return; }
     localStorage.setItem("ha", JSON.stringify({ url, token }));
     $("haFehler").textContent = ""; $("haSpeichern").textContent = "Prüfe …";
-    try { await haApi(""); renderHome(el); }
+    try { await haApi(""); localStorage.removeItem("ha-entwurf"); renderHome(el); }
     catch (e) {
       localStorage.removeItem("ha"); $("haSpeichern").textContent = "Verbinden";
       $("haFehler").textContent = e.message === "token" ? "Der Token wurde abgelehnt." : "Keine Verbindung. Stimmt die Adresse und ist Tailscale verbunden?";
