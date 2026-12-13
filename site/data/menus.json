@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-13T00:21+01:00",
+ "aktualisiert": "2026-12-13T18:18+01:00",
  "wochen": [
   {
    "montag": "2026-12-07",
@@ -150,7 +150,7 @@
      ],
      "fehler": "",
      "details": "",
-     "stand": "2026-12-13T00:21+01:00"
+     "stand": "2026-12-13T18:18+01:00"
     },
     {
      "id": "gemsli",
@@ -183,7 +183,8 @@
      "woche": [],
      "fehler": "",
      "details": "",
-     "stand": "2026-12-13T00:21+01:00"
+     "stand": "2026-12-13T00:21+01:00",
+     "hinweis": "Für diese Woche ist noch kein Menü online · Stand 00:21"
     }
    ]
   },
@@ -336,7 +337,7 @@
      ],
      "fehler": "",
      "details": "",
-     "stand": "2026-12-13T00:21+01:00"
+     "stand": "2026-12-13T18:18+01:00"
     },
     {
      "id": "gemsli",
@@ -344,13 +345,32 @@
      "farbe": "#b5562f",
      "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
      "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
-     "bild": "",
+     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2026/12/Take.png",
      "dokument": "",
-     "eintraege": [],
+     "eintraege": [
+      {
+       "datum": "2026-12-14",
+       "gericht": "Kalbsadrio, Spiralen, Gemüse",
+       "preis": "CHF 14.50",
+       "rubrik": "Mittagsmenü"
+      },
+      {
+       "datum": "2026-12-17",
+       "gericht": "hausgemachter Hamburger, Pommes Frites",
+       "preis": "CHF 14.50",
+       "rubrik": "Mittagsmenü"
+      },
+      {
+       "datum": "2026-12-18",
+       "gericht": "Kalbfleischwürfeli, Spätzli, Gemüse",
+       "preis": "CHF 14.50",
+       "rubrik": "Mittagsmenü"
+      }
+     ],
      "woche": [],
-     "fehler": "Für diese Woche ist noch kein Menü online.",
+     "fehler": "",
      "details": "",
-     "stand": "2026-12-13T00:21+01:00"
+     "stand": "2026-12-13T18:18+01:00"
     }
    ]
   }
