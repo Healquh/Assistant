@@ -155,14 +155,17 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .hklima b{display:block;margin-bottom:2px}.hklima .hraum div{font-size:17px}
 .hfeld{display:block;font-size:14px;font-weight:600;margin:10px 0}
 .hfeld input{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-.grundriss{position:relative;aspect-ratio:4/3;margin-top:6px;border:2px solid var(--ink);border-radius:6px}
-.raum{position:absolute;box-sizing:border-box;border:1px solid var(--line)}
-.raum span{position:absolute;left:6px;top:4px;font-size:11.5px;color:var(--mut)}
+.grundriss{position:relative;margin-top:6px}
+.waende{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.waende line{stroke:var(--ink);stroke-width:3;stroke-linecap:square;vector-effect:non-scaling-stroke}
+.waende .tuer{fill:none;stroke:var(--ink);stroke-width:2;vector-effect:non-scaling-stroke}
+.waende .tuerbogen{fill:none;stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.bereich{position:absolute;font-size:11.5px;color:var(--mut);white-space:nowrap}
 .licht{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:1px;
   background:none;border:0;padding:0;color:var(--mut);font:inherit;-webkit-touch-callout:none;user-select:none;touch-action:manipulation}
-.licht svg{width:42px;height:42px;padding:9px;box-sizing:border-box;border-radius:50%;border:1px solid var(--line);background:var(--card)}
-.licht small{font-size:11px}
-.licht.an{color:var(--ink)}.licht.an svg{background:var(--lf,#ffcf7a);border-color:var(--lf,#ffcf7a);color:#1f2421;box-shadow:0 0 14px var(--lf,#ffcf7a)}
+.licht svg{width:27px;height:27px;padding:5.5px;box-sizing:border-box;border-radius:50%;border:1px solid var(--line);background:var(--card)}
+.licht small{font-size:9.5px}
+.licht.an{color:var(--ink)}.licht.an svg{background:var(--lf,#ffcf7a);border-color:var(--lf,#ffcf7a);color:#1f2421;box-shadow:0 0 9px var(--lf,#ffcf7a)}
 .licht.fehlt{opacity:.45}
 .lichtfenster{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);width:min(92vw,380px);padding:16px}
 .lichtfenster::backdrop{background:rgb(0 0 0/.45)}
@@ -795,23 +798,37 @@ async function homeLaden(el) {
 }
 
 /* ---- Lichter: Grundriss mit Knöpfen. Tippen = ein/aus, gedrückt halten = Helligkeit und Farbe ----
-   BEISPIEL-Wohnung: Räume und Lichter werden ersetzt, sobald die echte Raumaufteilung da ist.
-   Räume und Positionen in Prozent des Grundrisses (x/y = linke obere Ecke bzw. Mitte des Knopfs). */
+   Echte Wohnung (Skizze vom 14.12.2026). Alles in Prozent des Grundrisses: Wände als Linien [x1, y1, x2, y2],
+   Bereiche als Beschriftung (linke obere Ecke), Lichter als Mitte des Knopfs. Spot-Leisten sind je eine Lichtgruppe in HA. */
 const LICHT_PLAN = {
-  raeume: [
-    { name: "Wohnzimmer",   x: 0,  y: 0,  w: 60, h: 55 },
-    { name: "Küche",        x: 60, y: 0,  w: 40, h: 35 },
-    { name: "Gang",         x: 60, y: 35, w: 40, h: 20 },
-    { name: "Schlafzimmer", x: 0,  y: 55, w: 60, h: 45 },
-    { name: "Bad",          x: 60, y: 55, w: 40, h: 45 },
+  seitenverhaeltnis: "505 / 450",
+  waende: [
+    // Aussenwand mit Eingangstür oben (Lücke)
+    [0, 0, 47.5, 0], [61.4, 0, 100, 0], [100, 0, 100, 100], [100, 100, 55.4, 100],
+    [55.4, 100, 55.4, 68.9], [55.4, 68.9, 0, 68.9], [0, 68.9, 0, 0],
+    // Halbwände im offenen Bereich
+    [63.4, 23.3, 100, 23.3], [63.4, 46.2, 100, 46.2],
+    // Bad: Wand oben, Wand zum Gang mit Tür (Lücke), Trennwand Dusche
+    [69.3, 68.9, 100, 68.9], [69.3, 68.9, 69.3, 84.4], [69.3, 94.4, 69.3, 100], [78.8, 68.9, 78.8, 85.6],
+  ],
+  // Türen: Türblatt als Linie vom Scharnier aus, dazu der Bogen bis zur geschlossenen Lage
+  tueren: [
+    { scharnier: [61.4, 0], offen: [49.5, 10], zu: [47.5, 0] },        // Eingang
+    { scharnier: [69.3, 94.4], offen: [74.5, 87], zu: [69.3, 84.4] },  // Bad
+  ],
+  bereiche: [
+    { name: "Wohnbereich", x: 2, y: 2 }, { name: "Bett", x: 2, y: 50 }, { name: "Esszimmer", x: 64, y: 2 },
+    { name: "Büro", x: 65, y: 25 }, { name: "Küche", x: 65, y: 48 }, { name: "Bad", x: 88, y: 92 },
   ],
   lichter: [
-    { id: "light.wohnzimmer_decke",     name: "Decke",      x: 30, y: 30 },
-    { id: "light.wohnzimmer_stehlampe", name: "Stehlampe",  x: 9,  y: 45 },
-    { id: "light.kueche_decke",         name: "Küche",      x: 80, y: 20 },
-    { id: "light.gang_decke",           name: "Gang",       x: 80, y: 46 },
-    { id: "light.schlafzimmer_decke",   name: "Decke",      x: 30, y: 78 },
-    { id: "light.bad_spiegel",          name: "Spiegel",    x: 80, y: 78 },
+    { id: "light.stehlampe",        name: "Stehlampe", x: 9,  y: 24 },
+    { id: "light.wohnbereich_spots", name: "Wohnen",   x: 54, y: 20 },
+    { id: "light.esszimmer_spots",  name: "Essen",     x: 89, y: 12 },
+    { id: "light.buero_spots",      name: "Büro",      x: 89, y: 35 },
+    { id: "light.kueche_spots",     name: "Küche",     x: 89, y: 56 },
+    { id: "light.gang",             name: "Gang",      x: 62, y: 86 },
+    { id: "light.bad_dusche",       name: "Dusche",    x: 74, y: 75 },
+    { id: "light.bad_lavabo",       name: "Lavabo",    x: 89, y: 78 },
   ],
 };
 // Farben im Einstell-Fenster (Farbton, Sättigung)
@@ -856,8 +873,11 @@ function lichtAnzeige(id, st) {
 function lichtHtml(s) {
   const p = LICHT_PLAN;
   return `<div class="card"><h2 class="hh">💡 Lichter</h2>
-    <div class="grundriss">${p.raeume.map(r =>
-      `<div class="raum" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%"><span>${esc(r.name)}</span></div>`).join("")}
+    <div class="grundriss" style="aspect-ratio:${p.seitenverhaeltnis}">
+    <svg class="waende" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${p.waende.map(([a, b, c, d]) =>
+      `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}"/>`).join("")}${(p.tueren || []).map(t =>
+      `<path class="tuer" d="M${t.scharnier} L${t.offen}"/><path class="tuerbogen" d="M${t.offen} Q${t.zu[0] + (t.offen[0] - t.scharnier[0]) * .55},${t.zu[1] + (t.offen[1] - t.scharnier[1]) * .55} ${t.zu}"/>`).join("")}</svg>
+    ${p.bereiche.map(r => `<span class="bereich" style="left:${r.x}%;top:${r.y}%">${esc(r.name)}</span>`).join("")}
     ${p.lichter.map(l => {
       const st = s[l.id], { an, farbe, wartet } = lichtAnzeige(l.id, st);
       return `<button class="licht ${an ? "an" : ""} ${wartet ? "wartet" : ""} ${st ? "" : "fehlt"}" data-licht="${esc(l.id)}" style="left:${l.x}%;top:${l.y}%;${an ? `--lf:${farbe}` : ""}"
