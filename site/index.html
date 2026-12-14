@@ -152,7 +152,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .hstat.an{color:#1f7a3a;border-color:#1f7a3a}
 .hh{margin:0 0 6px;font-size:17px}
 .hklima{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px 16px;margin-top:4px}
-.hklima b{display:block;margin-bottom:2px}.hklima div div{font-size:17px}
+.hklima b{display:block;margin-bottom:2px}.hklima .hraum div{font-size:17px}
 .hfeld{display:block;font-size:14px;font-weight:600;margin:10px 0}
 .hfeld input{display:block;width:100%;box-sizing:border-box;margin-top:4px;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .grundriss{position:relative;aspect-ratio:4/3;margin-top:6px;border:2px solid var(--ink);border-radius:6px}
@@ -194,6 +194,21 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .farbkreis[hidden]{display:none}
 .farbkreis i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgb(0 0 0/.4);left:50%;top:50%;pointer-events:none}
 .licht.wartet svg{border:2px dashed var(--ink)}
+/* Raumklima-Verlauf – Raumfarben aus der geprüften Palette (hell/dunkel je eigene Stufe) */
+:root{--serie-1:#257de0;--serie-2:#f47230;--serie-3:#00b894}
+@media (prefers-color-scheme:dark){:root{--serie-1:#338ced;--serie-2:#e76624;--serie-3:#00a888}}
+.hraum{font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0}
+.vergleich{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px}
+.chip i,.legende i,.ktipp i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.kurve .jetzt{font-size:20px;font-weight:700}.kmm{margin:2px 0 6px}
+.legende{display:flex;gap:14px;font-size:13px;color:var(--mut);margin:0 0 4px}
+.kgrafik{position:relative;margin:0 -4px;touch-action:pan-y}.kgrafik svg{display:block;overflow:visible}
+.kraster{stroke:var(--line);stroke-width:1}.kachse{fill:var(--mut);font-size:11px}
+.klinie{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.kband{opacity:.18}
+.kgefahr{fill:var(--warn);opacity:.08}.kgrenze{stroke:var(--warn);stroke-width:1;stroke-dasharray:4 3;opacity:.7}.kgtext{fill:var(--warn);font-size:11px}
+.kkreuz{stroke:var(--mut);stroke-width:1}.kpunkt{stroke:var(--card);stroke-width:2}
+.ktipp{position:absolute;top:-6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:13px;pointer-events:none;box-shadow:0 2px 8px rgb(0 0 0/.15);white-space:nowrap}
+.ktipp .kzeit{color:var(--mut);font-size:12px}.ktipp span{color:var(--mut)}
 </style>
 </head>
 <body>
@@ -692,19 +707,20 @@ const haZugang = () => { try { return JSON.parse(localStorage.getItem("ha") || "
 // Temperatur- und Feuchtigkeitssensoren mit ihrem Raum (Bereich in Home Assistant) – Sensoren ohne Raum (z. B. Pi-CPU) fehlen
 const HA_KLIMA = `{% set ns = namespace(l=[]) %}{% for s in states.sensor
   if s.attributes.device_class in ['temperature', 'humidity'] and is_number(s.state) and area_name(s.entity_id) %}
-  {% set ns.l = ns.l + [{'raum': area_name(s.entity_id), 'art': s.attributes.device_class,
+  {% set ns.l = ns.l + [{'id': s.entity_id, 'raum': area_name(s.entity_id), 'art': s.attributes.device_class,
     'wert': s.state | float, 'einheit': s.attributes.unit_of_measurement or ''}] %}{% endfor %}{{ ns.l | tojson }}`;
 const KLIMA_REIHENFOLGE = ["Wohnzimmer", "Bad"];
 // Raumklima: je Raum eine Spalte – Name, darunter Temperatur und Feuchtigkeit
 function klimaHtml(liste) {
   if (!Array.isArray(liste) || !liste.length) return "";
+  klimaListe = liste;
   const raeume = {};
   for (const x of liste) (raeume[x.raum] = raeume[x.raum] || {})[x.art] = x;
   const rang = r => { const i = KLIMA_REIHENFOLGE.indexOf(r); return i < 0 ? 99 : i; };
   const namen = Object.keys(raeume).sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, "de"));
   const wert = x => x ? `<div>${esc(Math.round(x.wert * 10) / 10)} ${esc(x.einheit)}</div>` : "";
-  return `<div class="card"><h2 class="hh">🌡️ Raumklima</h2><div class="hklima">${namen.map(r =>
-    `<div><b>${esc(r)}</b>${wert(raeume[r].temperature)}${wert(raeume[r].humidity)}</div>`).join("")}</div></div>`;
+  return `<div class="card"><div class="ch"><h2 class="hh">🌡️ Raumklima</h2><span class="muted">Raum antippen: Verlauf</span></div><div class="hklima">${namen.map(r =>
+    `<button class="hraum" data-raum="${esc(r)}"><b>${esc(r)}</b>${wert(raeume[r].temperature)}${wert(raeume[r].humidity)}</button>`).join("")}</div></div>`;
 }
 let haBusy = "", homeLauf = 0;   // homeLauf: neuere Abfrage gewinnt, ältere (langsame) Antworten werden verworfen                       // gerade laufender Knopf (Skript-ID), damit nicht doppelt getippt wird
 
@@ -729,6 +745,7 @@ function renderHome(el) {
   zahnrad(el, !!haZugang() && istAktiv("home"));
   if (!haZugang()) return homeEinrichten(el);
   if (homeAnsicht === "einstellungen") return homeEinstellungen(el);
+  if (homeAnsicht.startsWith("klima:")) return homeKlima(el, homeAnsicht.slice(6));
   el.innerHTML = '<p class="muted">Verbinde mit dem Pi …</p>';
   homeLaden(el);
   timer = setInterval(() => istAktiv("home") && !lichtFenster && !lichtDruck && homeLaden(el), 10000);
@@ -767,6 +784,7 @@ async function homeLaden(el) {
     ${lichtHtml(s)}
     <p class="muted" style="margin:4px 4px 0">Stand ${hhmm(new Date())} · aktualisiert alle 10 Sekunden</p>` + homeFuss();
   lichtKnoepfe(el, s);
+  el.querySelectorAll("[data-raum]").forEach(b => b.onclick = () => { homeAnsicht = "klima:" + b.dataset.raum; stopTimer(); renderHome(el); scrollTo(0, 0); });
   el.querySelectorAll("[data-skript]").forEach(b => b.onclick = async () => {
     haBusy = b.dataset.skript; homeLaden(el);
     try { await haApi("services/script/turn_on", { entity_id: "script." + haBusy }); }
@@ -1088,6 +1106,170 @@ async function homeEinstellungen(el) {
         .catch(() => alert("Einstellung konnte nicht gespeichert werden.")), 600);
     });
   });
+}
+
+/* ---- Raumklima-Verlauf: Temperatur- und Feuchtigkeitskurve je Raum ----
+   Daten: Langzeit-Statistik von Home Assistant (Mittel/Min/Max je 5 Min., Stunde oder Tag) über die WebSocket-Schnittstelle.
+   Zwei getrennte Grafiken mit gemeinsamer Zeitachse (nie zwei Skalen in einer Grafik). */
+const KLIMA_ZEITRAUM = [
+  { id: "24h", name: "24 Std.", ms: 864e5,        periode: "5minute", band: false },
+  { id: "7d",  name: "7 Tage",  ms: 7 * 864e5,    periode: "hour",    band: true },
+  { id: "30d", name: "30 Tage", ms: 30 * 864e5,   periode: "day",     band: true },
+  { id: "1y",  name: "1 Jahr",  ms: 365 * 864e5,  periode: "day",     band: true },
+];
+const FEUCHT_GRENZE = 60;               // ab hier Schimmelgefahr (markierter Bereich)
+let klimaListe = [], klimaWahl = { zeitraum: "24h", vergleich: [] };
+
+// Raumfarbe folgt dem Raum (feste Reihenfolge), nie dem Rang in der Anzeige
+const raumNamen = () => [...new Set(klimaListe.map(x => x.raum))].sort((a, b) => {
+  const r = n => { const i = KLIMA_REIHENFOLGE.indexOf(n); return i < 0 ? 99 : i; };
+  return r(a) - r(b) || a.localeCompare(b, "de");
+});
+const raumFarbe = raum => `var(--serie-${Math.min(3, raumNamen().indexOf(raum) + 1)})`;
+
+// Eine Anfrage über die WebSocket-Schnittstelle von Home Assistant (Anmeldung mit demselben Token)
+function haWs(nachricht) {
+  const z = haZugang();
+  return new Promise((ok, fehler) => {
+    const ws = new WebSocket(z.url.replace(/^http/, "ws") + "/api/websocket");
+    const t = setTimeout(() => { ws.close(); fehler(new Error("Zeitüberschreitung")); }, 15000);
+    ws.onerror = () => { clearTimeout(t); fehler(new Error("WebSocket")); };
+    ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      if (m.type === "auth_required") ws.send(JSON.stringify({ type: "auth", access_token: z.token }));
+      else if (m.type === "auth_invalid") { clearTimeout(t); ws.close(); fehler(new Error("token")); }
+      else if (m.type === "auth_ok") ws.send(JSON.stringify({ id: 1, ...nachricht }));
+      else if (m.id === 1) { clearTimeout(t); ws.close(); m.success ? ok(m.result) : fehler(new Error(m.error && m.error.message)); }
+    };
+  });
+}
+// { entity_id: [{ start (ms), mean, min, max }] }
+function klimaStatistik(ids, zr) {
+  const ende = Date.now();
+  return haWs({ type: "recorder/statistics_during_period", start_time: new Date(ende - zr.ms).toISOString(),
+                end_time: new Date(ende).toISOString(), statistic_ids: ids, period: zr.periode, types: ["mean", "min", "max"] });
+}
+
+async function homeKlima(el, raum) {
+  if (istAktiv("home")) $("subtitle").textContent = "Raumklima · " + raum;
+  const zr = KLIMA_ZEITRAUM.find(z => z.id === klimaWahl.zeitraum);
+  const alle = raumNamen(), raeume = [raum, ...klimaWahl.vergleich.filter(r => r !== raum && alle.includes(r))].slice(0, 3);
+  const sensor = (r, art) => klimaListe.find(x => x.raum === r && x.art === art);
+  const ids = raeume.flatMap(r => ["temperature", "humidity"].map(a => sensor(r, a)).filter(Boolean).map(x => x.id));
+  el.innerHTML = `<div class="chips">${KLIMA_ZEITRAUM.map(z => `<button class="chip ${z.id === zr.id ? "on" : ""}" data-zr="${z.id}">${z.name}</button>`).join("")}</div>
+    ${alle.length > 1 ? `<div class="vergleich"><span class="muted">Vergleichen:</span>${alle.filter(r => r !== raum).map(r =>
+      `<button class="chip ${raeume.includes(r) ? "on" : ""}" data-vgl="${esc(r)}"><i style="background:${raumFarbe(r)}"></i>${esc(r)}</button>`).join("")}</div>` : ""}
+    <div id="klimaKurven"><p class="muted">Lade Verlauf …</p></div>
+    <p class="muted" style="margin:10px 4px 0"><a href="#" id="kZurueck" style="color:inherit">← Zurück zur Übersicht</a></p>`;
+  $("kZurueck").onclick = e => { e.preventDefault(); homeAnsicht = "start"; renderHome(el); };
+  el.querySelectorAll("[data-zr]").forEach(b => b.onclick = () => { klimaWahl.zeitraum = b.dataset.zr; homeKlima(el, raum); });
+  el.querySelectorAll("[data-vgl]").forEach(b => b.onclick = () => {
+    const r = b.dataset.vgl, v = klimaWahl.vergleich;
+    klimaWahl.vergleich = v.includes(r) ? v.filter(x => x !== r) : [...v, r].slice(-2);   // höchstens 3 Räume zusammen
+    homeKlima(el, raum);
+  });
+  let daten;
+  try { daten = await klimaStatistik(ids, zr); }
+  catch (e) { if (istAktiv("home")) $("klimaKurven").innerHTML = '<p class="err">Verlauf konnte nicht geladen werden.</p>'; return; }
+  if (!istAktiv("home") || homeAnsicht !== "klima:" + raum) return;
+  const reihe = (r, art) => { const s = sensor(r, art); return { raum: r, sensor: s, punkte: (s && daten[s.id]) || [] }; };
+  const karte = (art, titel, einheit) => {
+    const reihen = raeume.map(r => reihe(r, art)).filter(x => x.sensor);
+    if (!reihen.length) return "";
+    const haupt = reihen[0], werte = haupt.punkte.flatMap(p => [p.min ?? p.mean, p.max ?? p.mean]).filter(v => v != null);
+    const kurz = v => (Math.round(v * 10) / 10).toLocaleString("de-CH");
+    return `<div class="card kurve" data-art="${art}"><div class="ch"><h2>${titel}</h2>
+        <span class="jetzt">${kurz(haupt.sensor.wert)} ${esc(einheit)}</span></div>
+      ${werte.length ? `<p class="muted kmm">Tief ${kurz(Math.min(...werte))} · Hoch ${kurz(Math.max(...werte))} ${esc(einheit)}</p>` : ""}
+      ${reihen.length > 1 ? `<div class="legende">${reihen.map(x => `<span><i style="background:${raumFarbe(x.raum)}"></i>${esc(x.raum)}</span>`).join("")}</div>` : ""}
+      <div class="kgrafik"></div></div>`;
+  };
+  $("klimaKurven").innerHTML = karte("temperature", "🌡️ Temperatur", "°C") + karte("humidity", "💧 Feuchtigkeit", "%")
+    + (ids.length ? "" : '<p class="muted">Für diesen Raum gibt es noch keine Messwerte.</p>');
+  const grafiken = [...$("klimaKurven").querySelectorAll(".kurve")].map(k => {
+    const art = k.dataset.art;
+    return kurveZeichnen(k.querySelector(".kgrafik"), raeume.map(r => reihe(r, art)).filter(x => x.sensor), zr, art);
+  });
+  // Fadenkreuz: in beiden Grafiken an derselben Zeit
+  grafiken.forEach(g => g.onZeit = t => grafiken.forEach(h => h.zeige(t)));
+}
+
+function kurveZeichnen(box, reihen, zr, art) {
+  const B = box.clientWidth || 320, H = 170, L = 34, R = 8, O = 10, U = 22;
+  const ende = Date.now(), start = ende - zr.ms;
+  const x = t => L + (t - start) / (ende - start) * (B - L - R);
+  const alle = reihen.flatMap(r => r.punkte.flatMap(p => zr.band ? [p.min ?? p.mean, p.max ?? p.mean] : [p.mean])).filter(v => v != null);
+  if (!alle.length) { box.innerHTML = '<p class="muted">Keine Daten in diesem Zeitraum.</p>'; return { zeige() {} }; }
+  let lo = Math.min(...alle), hi = Math.max(...alle);
+  if (art === "humidity" && hi >= FEUCHT_GRENZE - 5) hi = Math.max(hi, FEUCHT_GRENZE + 2);
+  const spanne = Math.max(hi - lo, art === "humidity" ? 10 : 2);
+  const schritt = [0.5, 1, 2, 5, 10, 20].find(s => spanne / s <= 4) || 20;
+  lo = Math.floor((lo - spanne * 0.05) / schritt) * schritt; hi = Math.ceil((hi + spanne * 0.05) / schritt) * schritt;
+  const y = v => O + (hi - v) / (hi - lo) * (H - O - U);
+  // Linie mit Lücken, wo Messwerte fehlen (z. B. Sensor ohne Batterie)
+  const luecke = { "5minute": 15 * 6e4, hour: 3 * 36e5, day: 2 * 864e5 }[zr.periode];
+  const pfad = (punkte, feld) => {
+    let d = "", vorher = null;
+    for (const p of punkte) {
+      const v = p[feld] ?? p.mean; if (v == null) { vorher = null; continue; }
+      d += (vorher == null || p.start - vorher > luecke ? "M" : "L") + x(p.start).toFixed(1) + "," + y(v).toFixed(1);
+      vorher = p.start;
+    }
+    return d;
+  };
+  const band = punkte => {
+    const ok = punkte.filter(p => p.min != null && p.max != null);
+    if (!ok.length) return "";
+    return "M" + ok.map(p => x(p.start).toFixed(1) + "," + y(p.max).toFixed(1)).join("L")
+         + "L" + ok.slice().reverse().map(p => x(p.start).toFixed(1) + "," + y(p.min).toFixed(1)).join("L") + "Z";
+  };
+  const yTicks = []; for (let v = lo; v <= hi + 1e-9; v += schritt) yTicks.push(Math.round(v * 10) / 10);
+  // Zeitachse: sinnvolle Marken je Zeitraum
+  const xTicks = [], d0 = new Date(start);
+  if (zr.id === "24h") { d0.setMinutes(0, 0, 0); d0.setHours(Math.ceil(d0.getHours() / 6) * 6); for (let t = +d0; t < ende; t += 6 * 36e5) xTicks.push([t, hhmm(new Date(t))]); }
+  else if (zr.id === "7d") { d0.setHours(24, 0, 0, 0); for (let t = +d0; t < ende; t += 864e5) xTicks.push([t, WT[(new Date(t).getDay() + 6) % 7].slice(0, 2)]); }
+  else if (zr.id === "30d") { d0.setHours(24, 0, 0, 0); for (let t = +d0; t < ende; t += 864e5) if (new Date(t).getDay() === 1) xTicks.push([t, `${new Date(t).getDate()}.${new Date(t).getMonth() + 1}.`]); }
+  else { const m = new Date(d0.getFullYear(), d0.getMonth() + 1, 1); for (; +m < ende; m.setMonth(m.getMonth() + 2)) xTicks.push([+m, m.toLocaleDateString("de-CH", { month: "short" })]); }
+  const grenze = art === "humidity" && FEUCHT_GRENZE < hi
+    ? `<rect x="${L}" y="${y(hi)}" width="${B - L - R}" height="${y(Math.max(lo, FEUCHT_GRENZE)) - y(hi)}" class="kgefahr"/>
+       <line x1="${L}" x2="${B - R}" y1="${y(FEUCHT_GRENZE)}" y2="${y(FEUCHT_GRENZE)}" class="kgrenze"/>
+       <text x="${L + 6}" y="${y(hi) + 13}" class="kgtext">über ${FEUCHT_GRENZE} %: Schimmelgefahr</text>` : "";
+  box.innerHTML = `<svg width="${B}" height="${H}" viewBox="0 0 ${B} ${H}" role="img" aria-label="Verlauf ${art === "humidity" ? "Feuchtigkeit" : "Temperatur"}">
+    ${grenze}
+    ${yTicks.map(v => `<line x1="${L}" x2="${B - R}" y1="${y(v)}" y2="${y(v)}" class="kraster"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="kachse">${v.toLocaleString("de-CH")}</text>`).join("")}
+    ${xTicks.map(([t, s]) => `<text x="${x(t)}" y="${H - 6}" text-anchor="middle" class="kachse">${esc(s)}</text>`).join("")}
+    ${reihen.map(r => (zr.band ? `<path d="${band(r.punkte)}" class="kband" style="fill:${raumFarbe(r.raum)}"/>` : "")
+      + `<path d="${pfad(r.punkte, "mean")}" class="klinie" style="stroke:${raumFarbe(r.raum)}"/>`).join("")}
+    <line class="kkreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>
+    ${reihen.map(r => `<circle r="4.5" class="kpunkt" style="fill:${raumFarbe(r.raum)}" visibility="hidden"/>`).join("")}
+  </svg><div class="ktipp" hidden></div>`;
+  const svg = box.querySelector("svg"), kreuz = svg.querySelector(".kkreuz"), punkte = [...svg.querySelectorAll(".kpunkt")], tipp = box.querySelector(".ktipp");
+  const einheit = art === "humidity" ? "%" : "°C";
+  const zeitText = t => zr.periode === "day" ? new Date(t).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric" })
+    : new Date(t).toLocaleString("de-CH", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const g = {
+    onZeit: null,
+    zeige(t) {
+      if (t == null) { kreuz.setAttribute("visibility", "hidden"); punkte.forEach(p => p.setAttribute("visibility", "hidden")); tipp.hidden = true; return; }
+      const zeilen = [];
+      reihen.forEach((r, i) => {
+        const p = r.punkte.reduce((a, b) => Math.abs(b.start - t) < Math.abs(a.start - t) ? b : a, r.punkte[0] || {});
+        if (!p || p.mean == null || Math.abs(p.start - t) > luecke) { punkte[i].setAttribute("visibility", "hidden"); return; }
+        punkte[i].setAttribute("cx", x(p.start)); punkte[i].setAttribute("cy", y(p.mean)); punkte[i].setAttribute("visibility", "visible");
+        const w = v => (Math.round(v * 10) / 10).toLocaleString("de-CH");
+        zeilen.push(`<div><i style="background:${raumFarbe(r.raum)}"></i>${reihen.length > 1 ? esc(r.raum) + " " : ""}<b>${w(p.mean)} ${einheit}</b>${zr.band && p.min != null ? ` <span>(${w(p.min)}–${w(p.max)})</span>` : ""}</div>`);
+      });
+      const px = Math.min(B - R, Math.max(L, x(t)));
+      kreuz.setAttribute("x1", px); kreuz.setAttribute("x2", px); kreuz.setAttribute("visibility", "visible");
+      tipp.innerHTML = `<div class="kzeit">${zeitText(t)}</div>${zeilen.join("") || '<div class="muted">keine Messung</div>'}`;
+      tipp.hidden = false;
+      tipp.style.left = Math.min(B - tipp.offsetWidth, Math.max(0, px - tipp.offsetWidth / 2)) + "px";
+    },
+  };
+  const zeit = e => { const b = svg.getBoundingClientRect(); return start + (Math.min(B - R, Math.max(L, e.clientX - b.left)) - L) / (B - L - R) * (ende - start); };
+  svg.onpointerdown = svg.onpointermove = e => g.onZeit && g.onZeit(zeit(e));
+  svg.onpointerleave = () => g.onZeit && g.onZeit(null);
+  return g;
 }
 
 const homeFuss = () => '<p class="muted" style="margin:14px 4px 0"><a href="#" id="haTrennen" style="color:inherit">Verbindung zum Pi ändern</a></p>';
