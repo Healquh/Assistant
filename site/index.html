@@ -320,7 +320,7 @@ const MODULE = [
 let aktiv = null;
 function zeige(id) {
   const m = MODULE.find(x => x.id === id) || MODULE[0];
-  if (aktiv && aktiv.verlassen) aktiv.verlassen();
+  if (aktiv && aktiv.verlassen) { if (aktiv === m && m.id === "home") stopTimer(); else aktiv.verlassen(); }
   const vorher = aktiv; aktiv = m;
   document.body.classList.toggle("heute", m.id === "heute");
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + m.id));
@@ -730,6 +730,7 @@ function klimaHtml(liste) {
   return `<div class="card"><div class="ch"><h2 class="hh">🌡️ Raumklima</h2><span class="muted">Raum antippen: Verlauf</span></div><div class="hklima">${namen.map(r =>
     `<button class="hraum" data-raum="${esc(r)}"><b>${esc(r)}</b>${wert(raeume[r].temperature)}${wert(raeume[r].humidity)}</button>`).join("")}</div></div>`;
 }
+let kurvenLauf = 0;   // Verlaufsansicht: nur die zuletzt gewählte Zeitspanne darf zeichnen
 let haBusy = "", homeLauf = 0;   // homeLauf: neuere Abfrage gewinnt, ältere (langsame) Antworten werden verworfen                       // gerade laufender Knopf (Skript-ID), damit nicht doppelt getippt wird
 
 async function haApi(pfad, body) {
@@ -748,7 +749,7 @@ async function haApi(pfad, body) {
 }
 
 function renderHome(el) {
-  stopTimer();
+  stopTimer(); homeLauf++; kurvenLauf++;
   if (istAktiv("home")) $("subtitle").textContent = "Home Assistant";
   zahnrad(el, !!haZugang() && istAktiv("home"));
   if (!haZugang()) return homeEinrichten(el);
@@ -766,6 +767,7 @@ const TAILSCALE_OEFFNEN = "intent://#Intent;action=android.intent.action.MAIN;ca
   + "S.browser_fallback_url=" + encodeURIComponent("https://play.google.com/store/apps/details?id=com.tailscale.ipn") + ";end";
 
 async function homeLaden(el) {
+  if (!haZugang()) return;                     // Verbindung inzwischen entfernt (späte Timer)
   const lauf = ++homeLauf;
   let st, klima;
   try { [st, klima] = await Promise.all([haApi("states"), haApi("template", { template: HA_KLIMA }).catch(() => [])]); }   // Raumklima ist Zusatz: Fehler dort blockiert den Rest nicht
@@ -975,7 +977,7 @@ function lichtHtml(s) {
     ${p.lichter.map(l => {
       const st = s[l.id], { an, farbe, wartet } = lichtAnzeige(l.id, st);
       return `<button class="licht ${an ? "an" : ""} ${wartet ? "wartet" : ""} ${st ? "" : "fehlt"}" data-licht="${esc(l.id)}" style="left:${l.x}%;top:${l.y}%;${an ? `--lf:${farbe}` : ""}"
-        aria-label="${esc(l.name)}">${LICHT_ICON}<small>${esc(l.name)}</small></button>`;
+        aria-label="${esc(l.name)}" aria-pressed="${an}">${LICHT_ICON}<small>${esc(l.name)}</small></button>`;
     }).join("")}</div>
     <p class="muted" style="margin:8px 0 0">${p.lichter.some(l => s[l.id]) ? "Tippen: ein/aus · Gedrückt halten: Helligkeit und Farbe"
       : "Die Lampen sind noch nicht eingebunden."}</p></div>`;
@@ -1282,10 +1284,10 @@ async function homeKlima(el, raum) {
     klimaWahl.vergleich = v.includes(r) ? v.filter(x => x !== r) : [...v, r].slice(-2);   // höchstens 3 Räume zusammen
     homeKlima(el, raum);
   });
-  let daten;
+  let daten; const lauf = ++kurvenLauf;
   try { daten = await klimaStatistik(ids, zr); }
-  catch (e) { if (istAktiv("home")) $("klimaKurven").innerHTML = '<p class="err">Verlauf konnte nicht geladen werden.</p>'; return; }
-  if (!istAktiv("home") || homeAnsicht !== "klima:" + raum) return;
+  catch (e) { if (lauf === kurvenLauf && $("klimaKurven")) $("klimaKurven").innerHTML = '<p class="err">Verlauf konnte nicht geladen werden.</p>'; return; }
+  if (!istAktiv("home") || homeAnsicht !== "klima:" + raum || lauf !== kurvenLauf) return;
   const reihe = (r, art) => { const s = sensor(r, art); return { raum: r, sensor: s, punkte: (s && daten[s.id]) || [] }; };
   const karte = (art, titel, einheit) => {
     const reihen = raeume.map(r => reihe(r, art)).filter(x => x.sensor);
@@ -1331,10 +1333,10 @@ async function homePi(el) {
     <p class="muted" style="margin:10px 4px 0"><a href="#" id="pZurueck" style="color:inherit">← Zurück zur Übersicht</a></p>`;
   $("pZurueck").onclick = e => { e.preventDefault(); homeAnsicht = "start"; renderHome(el); };
   el.querySelectorAll("[data-zr]").forEach(b => b.onclick = () => { piZeitraum = b.dataset.zr; homePi(el); });
-  let daten;
+  let daten; const lauf = ++kurvenLauf;
   try { daten = await klimaStatistik(PI_WERTE.map(w => w.id), zr); }
-  catch (e) { if (istAktiv("home")) $("piKurven").innerHTML = '<p class="err">Verlauf konnte nicht geladen werden.</p>'; return; }
-  if (!istAktiv("home") || homeAnsicht !== "pi") return;
+  catch (e) { if (lauf === kurvenLauf && $("piKurven")) $("piKurven").innerHTML = '<p class="err">Verlauf konnte nicht geladen werden.</p>'; return; }
+  if (!istAktiv("home") || homeAnsicht !== "pi" || lauf !== kurvenLauf) return;
   $("piKurven").innerHTML = PI_WERTE.map((w, i) => {
     const pk = daten[w.id] || [], werte = pk.flatMap(p => [p.min ?? p.mean, p.max ?? p.mean]).filter(v => v != null);
     return `<div class="card kurve"><div class="ch"><h2>${w.titel}</h2>
@@ -1382,8 +1384,8 @@ function kurveZeichnen(box, reihen, zr, art, opt = {}) {
   // Zeitachse: sinnvolle Marken je Zeitraum
   const xTicks = [], d0 = new Date(start);
   if (zr.id === "24h") { d0.setMinutes(0, 0, 0); d0.setHours(Math.ceil(d0.getHours() / 6) * 6); for (let t = +d0; t < ende; t += 6 * 36e5) xTicks.push([t, hhmm(new Date(t))]); }
-  else if (zr.id === "7d") { d0.setHours(24, 0, 0, 0); for (let t = +d0; t < ende; t += 864e5) xTicks.push([t, WT[(new Date(t).getDay() + 6) % 7].slice(0, 2)]); }
-  else if (zr.id === "30d") { d0.setHours(24, 0, 0, 0); for (let t = +d0; t < ende; t += 864e5) if (new Date(t).getDay() === 1) xTicks.push([t, `${new Date(t).getDate()}.${new Date(t).getMonth() + 1}.`]); }
+  else if (zr.id === "7d") { d0.setHours(24, 0, 0, 0); for (const d = new Date(d0); +d < ende; d.setDate(d.getDate() + 1)) xTicks.push([+d, WT[(d.getDay() + 6) % 7].slice(0, 2)]); }
+  else if (zr.id === "30d") { d0.setHours(24, 0, 0, 0); for (const d = new Date(d0); +d < ende; d.setDate(d.getDate() + 1)) if (d.getDay() === 1) xTicks.push([+d, `${d.getDate()}.${d.getMonth() + 1}.`]); }
   else { const m = new Date(d0.getFullYear(), d0.getMonth() + 1, 1); for (; +m < ende; m.setMonth(m.getMonth() + 2)) xTicks.push([+m, m.toLocaleDateString("de-CH", { month: "short" })]); }
   const grenze = art === "humidity" && FEUCHT_GRENZE < hi
     ? `<rect x="${L}" y="${y(hi)}" width="${B - L - R}" height="${y(Math.max(lo, FEUCHT_GRENZE)) - y(hi)}" class="kgefahr"/>
@@ -1682,7 +1684,7 @@ async function zeigeKarte(el, liste, beiWahl) {
   if (karteAktiv) karteAktiv.remove();
   const karte = karteAktiv = L.map(el, { zoomControl: false, attributionControl: true });
   karte.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
-  L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-grau/default/current/3857/{z}/{x}/{y}.jpeg",
+  L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg",
     { maxZoom: 18, attribution: "© swisstopo" }).addTo(karte);
   const punkte = [];
   if (liste.ich) {
@@ -1693,7 +1695,7 @@ async function zeigeKarte(el, liste, beiWahl) {
     if (h.lat == null) return;
     const p = [h.lat, h.lon]; punkte.push(p);
     L.marker(p, { icon: L.divIcon({ className: "hstpin", html: String(i + 1), iconSize: [26, 26] }) })
-      .addTo(karte).on("click", () => beiWahl(i)).bindTooltip(h.name);
+      .addTo(karte).on("click", () => beiWahl(i)).bindTooltip(esc(h.name));
   });
   if (punkte.length) karte.fitBounds(punkte, { padding: [28, 28], maxZoom: 17 });
 }
@@ -1787,7 +1789,7 @@ function oevStatus(laden) {
 async function renderOev(el) {
   stopTimer();
   const lauf = ++oevLauf, gueltig = () => lauf === oevLauf;
-  const starteTimer = (f, ms) => { if (gueltig()) { stopTimer(); timer = setInterval(f, ms); } };
+  const starteTimer = (f, ms) => { if (gueltig() && document.visibilityState === "visible") { stopTimer(); timer = setInterval(f, ms); } };
   const knoepfe = `<div class="oevknoepfe stick">
       <button class="gross" id="btnHeim">🏠 Nach Hause</button>
       <button class="zweit" id="btnWechsel">📍 Haltestelle wechseln</button></div>`;
