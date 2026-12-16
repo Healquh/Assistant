@@ -202,8 +202,10 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .farbkreis i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgb(0 0 0/.4);left:50%;top:50%;pointer-events:none}
 .licht.wartet svg{border:2px dashed var(--ink)}
 /* Raumklima-Verlauf – Raumfarben aus der geprüften Palette (hell/dunkel je eigene Stufe) */
-:root{--serie-1:#257de0;--serie-2:#f47230;--serie-3:#00b894}
-@media (prefers-color-scheme:dark){:root{--serie-1:#338ced;--serie-2:#e76624;--serie-3:#00a888}}
+:root{--serie-1:#257de0;--serie-2:#f47230;--serie-3:#00b894;--ok:#1f9d55}
+.hlive{margin-left:8px;white-space:nowrap}.hlive i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:5px;vertical-align:1px}
+.hlive.an i{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}
+@media (prefers-color-scheme:dark){:root{--serie-1:#338ced;--serie-2:#e76624;--serie-3:#00a888;--ok:#3fb96f}}
 .hpi{display:block;width:100%;text-align:left;font:inherit;color:inherit}.hpi .hklima{grid-template-columns:repeat(3,1fr)}.klegende span{display:inline-flex;align-items:center;gap:5px;margin-right:12px}.klegende i{width:10px;height:10px;border-radius:3px;display:inline-block}.hpi .hklima div div{font-size:17px}
 .hraum{font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0}
 .vergleich{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px}
@@ -876,8 +878,12 @@ function homeZeichnen(el) {
     ${lichtHtml(s)}
     ${piHtml(s)}
     ${gaesteHtml(s)}
-    <p class="muted" style="margin:4px 4px 0">${haLive && haLive.ok ? "● Live verbunden – Änderungen erscheinen sofort"
-      : `Stand ${hhmm(new Date())} · aktualisiert alle 10 Sekunden`}</p>` + homeFuss());
+` + homeFuss());
+  // Kopfzeile: grüner Punkt = live verbunden (Änderungen sofort), grau = Abfrage alle 10 Sekunden
+  if (istAktiv("home")) {
+    const live = !!(haLive && haLive.ok);
+    $("subtitle").innerHTML = `Home Assistant <span class="hlive ${live ? "an" : ""}"><i></i>${live ? "Live" : "Stand " + hhmm(new Date())}</span>`;
+  }
   lichtKnoepfe(el, s);
   gaesteKnoepfe(el);
   alarmKnopf(el);
