@@ -203,6 +203,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 /* Raumklima-Verlauf – Raumfarben aus der geprüften Palette (hell/dunkel je eigene Stufe) */
 :root{--serie-1:#257de0;--serie-2:#f47230;--serie-3:#00b894}
 @media (prefers-color-scheme:dark){:root{--serie-1:#338ced;--serie-2:#e76624;--serie-3:#00a888}}
+.hpi{display:block;width:100%;text-align:left;font:inherit;color:inherit}.hpi .hklima{grid-template-columns:repeat(3,1fr)}.hpi .hklima div div{font-size:17px}
 .hraum{font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0}
 .vergleich{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px}
 .chip i,.legende i,.ktipp i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
@@ -752,6 +753,7 @@ function renderHome(el) {
   if (!haZugang()) return homeEinrichten(el);
   if (homeAnsicht === "einstellungen") return homeEinstellungen(el);
   if (homeAnsicht.startsWith("klima:")) return homeKlima(el, homeAnsicht.slice(6));
+  if (homeAnsicht === "pi") return homePi(el);
   el.innerHTML = '<p class="muted">Verbinde mit dem Pi …</p>';
   homeLaden(el);
   timer = setInterval(() => istAktiv("home") && !lichtFenster && !lichtDruck && homeLaden(el), 10000);
@@ -789,9 +791,11 @@ async function homeLaden(el) {
     ${gaesteHtml(s)}
     ${klimaHtml(klima)}
     ${lichtHtml(s)}
+    ${piHtml(s)}
     <p class="muted" style="margin:4px 4px 0">Stand ${hhmm(new Date())} · aktualisiert alle 10 Sekunden</p>` + homeFuss();
   lichtKnoepfe(el, s);
   gaesteKnoepfe(el);
+  if ($("piKarte")) $("piKarte").onclick = () => { homeAnsicht = "pi"; stopTimer(); renderHome(el); scrollTo(0, 0); };
   el.querySelectorAll("[data-raum]").forEach(b => b.onclick = () => { homeAnsicht = "klima:" + b.dataset.raum; stopTimer(); renderHome(el); scrollTo(0, 0); });
   el.querySelectorAll("[data-skript]").forEach(b => b.onclick = async () => {
     haBusy = b.dataset.skript; homeLaden(el);
@@ -950,7 +954,7 @@ function lichtHtml(s) {
         aria-label="${esc(l.name)}">${LICHT_ICON}<small>${esc(l.name)}</small></button>`;
     }).join("")}</div>
     <p class="muted" style="margin:8px 0 0">${p.lichter.some(l => s[l.id]) ? "Tippen: ein/aus · Gedrückt halten: Helligkeit und Farbe"
-      : "Beispiel-Grundriss – die Lampen sind noch nicht eingebunden."}</p></div>`;
+      : "Die Lampen sind noch nicht eingebunden."}</p></div>`;
 }
 const LICHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>';
 
@@ -1280,7 +1284,47 @@ async function homeKlima(el, raum) {
   grafiken.forEach(g => g.onZeit = t => grafiken.forEach(h => h.zeige(t)));
 }
 
-function kurveZeichnen(box, reihen, zr, art) {
+/* ---- Pi: Auslastung (RAM, Prozessor, Temperatur) – werden in Home Assistant alle 30 s gemessen ---- */
+const PI_WERTE = [
+  { id: "sensor.pi_ram_belegt",  titel: "🧠 Arbeitsspeicher", kurz: "RAM",        einheit: "%",  prozent: true, minSpanne: 10, farbe: "var(--serie-1)" },
+  { id: "sensor.pi_prozessor",   titel: "⚙️ Prozessor",       kurz: "Prozessor",  einheit: "%",  prozent: true, minSpanne: 10, farbe: "var(--serie-2)" },
+  { id: "sensor.pi_temperatur",  titel: "🌡️ Temperatur",      kurz: "Temperatur", einheit: "°C", minSpanne: 5,  farbe: "var(--serie-3)" },
+];
+let piWerte = {}, piZeitraum = "24h";
+const piZahl = v => (Math.round(v * 10) / 10).toLocaleString("de-CH");
+function piHtml(s) {
+  const da = PI_WERTE.filter(w => s[w.id] && !isNaN(parseFloat(s[w.id].state)));
+  if (!da.length) return "";
+  da.forEach(w => piWerte[w.id] = parseFloat(s[w.id].state));
+  return `<button class="card hpi" id="piKarte"><div class="ch"><h2 class="hh">🍓 Pi</h2><span class="muted">Antippen: Verlauf</span></div>
+    <div class="hklima">${da.map(w => `<div><b>${w.kurz}</b><div>${piZahl(piWerte[w.id])} ${w.einheit}</div></div>`).join("")}</div></button>`;
+}
+async function homePi(el) {
+  if (istAktiv("home")) $("subtitle").textContent = "Raspberry Pi";
+  const zr = KLIMA_ZEITRAUM.find(z => z.id === piZeitraum);
+  el.innerHTML = `<div class="chips">${KLIMA_ZEITRAUM.map(z => `<button class="chip ${z.id === zr.id ? "on" : ""}" data-zr="${z.id}">${z.name}</button>`).join("")}</div>
+    <div id="piKurven"><p class="muted">Lade Verlauf …</p></div>
+    <p class="muted" style="margin:10px 4px 0"><a href="#" id="pZurueck" style="color:inherit">← Zurück zur Übersicht</a></p>`;
+  $("pZurueck").onclick = e => { e.preventDefault(); homeAnsicht = "start"; renderHome(el); };
+  el.querySelectorAll("[data-zr]").forEach(b => b.onclick = () => { piZeitraum = b.dataset.zr; homePi(el); });
+  let daten;
+  try { daten = await klimaStatistik(PI_WERTE.map(w => w.id), zr); }
+  catch (e) { if (istAktiv("home")) $("piKurven").innerHTML = '<p class="err">Verlauf konnte nicht geladen werden.</p>'; return; }
+  if (!istAktiv("home") || homeAnsicht !== "pi") return;
+  $("piKurven").innerHTML = PI_WERTE.map((w, i) => {
+    const pk = daten[w.id] || [], werte = pk.flatMap(p => [p.min ?? p.mean, p.max ?? p.mean]).filter(v => v != null);
+    return `<div class="card kurve"><div class="ch"><h2>${w.titel}</h2>
+        <span class="jetzt">${piWerte[w.id] != null ? piZahl(piWerte[w.id]) + " " + w.einheit : ""}</span></div>
+      ${werte.length ? `<p class="muted kmm">Tief ${piZahl(Math.min(...werte))} · Hoch ${piZahl(Math.max(...werte))} ${w.einheit}</p>` : ""}
+      <div class="kgrafik" data-pi="${i}"></div></div>`;
+  }).join("");
+  const grafiken = PI_WERTE.map((w, i) => kurveZeichnen($("piKurven").querySelector(`[data-pi="${i}"]`),
+    [{ raum: w.kurz, farbe: w.farbe, punkte: daten[w.id] || [] }], zr, "pi", { einheit: w.einheit, prozent: w.prozent, minSpanne: w.minSpanne, titel: w.kurz }));
+  grafiken.forEach(g => g.onZeit = t => grafiken.forEach(h => h.zeige(t)));   // Fadenkreuz in allen drei gleichzeitig
+}
+
+function kurveZeichnen(box, reihen, zr, art, opt = {}) {
+  const farbe = r => r.farbe || raumFarbe(r.raum);
   const B = box.clientWidth || 320, H = 170, L = 34, R = 8, O = 10, U = 22;
   const ende = Date.now(), start = ende - zr.ms;
   const x = t => L + (t - start) / (ende - start) * (B - L - R);
@@ -1288,9 +1332,10 @@ function kurveZeichnen(box, reihen, zr, art) {
   if (!alle.length) { box.innerHTML = '<p class="muted">Keine Daten in diesem Zeitraum.</p>'; return { zeige() {} }; }
   let lo = Math.min(...alle), hi = Math.max(...alle);
   if (art === "humidity" && hi >= FEUCHT_GRENZE - 5) hi = Math.max(hi, FEUCHT_GRENZE + 2);
-  const spanne = Math.max(hi - lo, art === "humidity" ? 10 : 2);
+  const spanne = Math.max(hi - lo, opt.minSpanne ?? (art === "humidity" ? 10 : 2));
   const schritt = [0.5, 1, 2, 5, 10, 20].find(s => spanne / s <= 4) || 20;
   lo = Math.floor((lo - spanne * 0.05) / schritt) * schritt; hi = Math.ceil((hi + spanne * 0.05) / schritt) * schritt;
+  if (opt.prozent) { lo = Math.max(0, lo); hi = Math.min(100, hi); }
   const y = v => O + (hi - v) / (hi - lo) * (H - O - U);
   // Linie mit Lücken, wo Messwerte fehlen (z. B. Sensor ohne Batterie)
   const luecke = { "5minute": 15 * 6e4, hour: 3 * 36e5, day: 2 * 864e5 }[zr.periode];
@@ -1320,17 +1365,17 @@ function kurveZeichnen(box, reihen, zr, art) {
     ? `<rect x="${L}" y="${y(hi)}" width="${B - L - R}" height="${y(Math.max(lo, FEUCHT_GRENZE)) - y(hi)}" class="kgefahr"/>
        <line x1="${L}" x2="${B - R}" y1="${y(FEUCHT_GRENZE)}" y2="${y(FEUCHT_GRENZE)}" class="kgrenze"/>
        <text x="${L + 6}" y="${y(hi) + 13}" class="kgtext">über ${FEUCHT_GRENZE} %: Schimmelgefahr</text>` : "";
-  box.innerHTML = `<svg width="${B}" height="${H}" viewBox="0 0 ${B} ${H}" role="img" aria-label="Verlauf ${art === "humidity" ? "Feuchtigkeit" : "Temperatur"}">
+  box.innerHTML = `<svg width="${B}" height="${H}" viewBox="0 0 ${B} ${H}" role="img" aria-label="Verlauf ${esc(opt.titel || (art === "humidity" ? "Feuchtigkeit" : "Temperatur"))}">
     ${grenze}
     ${yTicks.map(v => `<line x1="${L}" x2="${B - R}" y1="${y(v)}" y2="${y(v)}" class="kraster"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="kachse">${v.toLocaleString("de-CH")}</text>`).join("")}
     ${xTicks.map(([t, s]) => `<text x="${x(t)}" y="${H - 6}" text-anchor="middle" class="kachse">${esc(s)}</text>`).join("")}
-    ${reihen.map(r => (zr.band ? `<path d="${band(r.punkte)}" class="kband" style="fill:${raumFarbe(r.raum)}"/>` : "")
-      + `<path d="${pfad(r.punkte, "mean")}" class="klinie" style="stroke:${raumFarbe(r.raum)}"/>`).join("")}
+    ${reihen.map(r => (zr.band ? `<path d="${band(r.punkte)}" class="kband" style="fill:${farbe(r)}"/>` : "")
+      + `<path d="${pfad(r.punkte, "mean")}" class="klinie" style="stroke:${farbe(r)}"/>`).join("")}
     <line class="kkreuz" y1="${O}" y2="${H - U}" visibility="hidden"/>
-    ${reihen.map(r => `<circle r="4.5" class="kpunkt" style="fill:${raumFarbe(r.raum)}" visibility="hidden"/>`).join("")}
+    ${reihen.map(r => `<circle r="4.5" class="kpunkt" style="fill:${farbe(r)}" visibility="hidden"/>`).join("")}
   </svg><div class="ktipp" hidden></div>`;
   const svg = box.querySelector("svg"), kreuz = svg.querySelector(".kkreuz"), punkte = [...svg.querySelectorAll(".kpunkt")], tipp = box.querySelector(".ktipp");
-  const einheit = art === "humidity" ? "%" : "°C";
+  const einheit = opt.einheit || (art === "humidity" ? "%" : "°C");
   const zeitText = t => zr.periode === "day" ? new Date(t).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric" })
     : new Date(t).toLocaleString("de-CH", { weekday: "short", hour: "2-digit", minute: "2-digit" });
   const g = {
@@ -1343,7 +1388,7 @@ function kurveZeichnen(box, reihen, zr, art) {
         if (!p || p.mean == null || Math.abs(p.start - t) > luecke) { punkte[i].setAttribute("visibility", "hidden"); return; }
         punkte[i].setAttribute("cx", x(p.start)); punkte[i].setAttribute("cy", y(p.mean)); punkte[i].setAttribute("visibility", "visible");
         const w = v => (Math.round(v * 10) / 10).toLocaleString("de-CH");
-        zeilen.push(`<div><i style="background:${raumFarbe(r.raum)}"></i>${reihen.length > 1 ? esc(r.raum) + " " : ""}<b>${w(p.mean)} ${einheit}</b>${zr.band && p.min != null ? ` <span>(${w(p.min)}–${w(p.max)})</span>` : ""}</div>`);
+        zeilen.push(`<div><i style="background:${farbe(r)}"></i>${reihen.length > 1 ? esc(r.raum) + " " : ""}<b>${w(p.mean)} ${einheit}</b>${zr.band && p.min != null ? ` <span>(${w(p.min)}–${w(p.max)})</span>` : ""}</div>`);
       });
       const px = Math.min(B - R, Math.max(L, x(t)));
       kreuz.setAttribute("x1", px); kreuz.setAttribute("x2", px); kreuz.setAttribute("visibility", "visible");
