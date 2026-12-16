@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-16T13:14+01:00",
+ "aktualisiert": "2026-12-16T13:16+01:00",
  "wochen": [
   {
    "montag": "2026-12-14",
@@ -150,7 +150,7 @@
      ],
      "fehler": "",
      "details": "",
-     "stand": "2026-12-16T13:14+01:00"
+     "stand": "2026-12-16T13:16+01:00"
     },
     {
      "id": "gemsli",
@@ -183,7 +183,7 @@
      "woche": [],
      "fehler": "",
      "details": "",
-     "stand": "2026-12-16T13:14+01:00"
+     "stand": "2026-12-16T13:16+01:00"
     }
    ]
   },
@@ -202,7 +202,7 @@
      "woche": [],
      "fehler": "Für diese Woche ist noch kein Wochenmenü online (verfügbar: Wochenmenü 14.12.2026, Wochenmenü 07.12.2026).",
      "details": "",
-     "stand": "2026-12-16T13:14+01:00"
+     "stand": "2026-12-16T13:16+01:00"
     },
     {
      "id": "gemsli",
@@ -216,7 +216,7 @@
      "woche": [],
      "fehler": "Für diese Woche ist noch kein Menü online.",
      "details": "",
-     "stand": "2026-12-16T13:14+01:00"
+     "stand": "2026-12-16T13:16+01:00"
     }
    ]
   }
