@@ -1550,7 +1550,7 @@ function kurveZeichnen(box, reihen, zr, art, opt = {}) {
   };
   const zeit = e => { const b = svg.getBoundingClientRect(); return start + (Math.min(B - R, Math.max(L, e.clientX - b.left)) - L) / (B - L - R) * (ende - start); };
   svg.onpointerdown = svg.onpointermove = e => g.onZeit && g.onZeit(zeit(e));
-  svg.onpointerleave = () => g.onZeit && g.onZeit(null);
+  // Kein Ausblenden beim Loslassen: der Strich bleibt stehen, bis er verschoben oder die Ansicht verlassen wird
   return g;
 }
 
