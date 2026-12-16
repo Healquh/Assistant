@@ -204,7 +204,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 /* Raumklima-Verlauf – Raumfarben aus der geprüften Palette (hell/dunkel je eigene Stufe) */
 :root{--serie-1:#257de0;--serie-2:#f47230;--serie-3:#00b894}
 @media (prefers-color-scheme:dark){:root{--serie-1:#338ced;--serie-2:#e76624;--serie-3:#00a888}}
-.hpi{display:block;width:100%;text-align:left;font:inherit;color:inherit}.hpi .hklima{grid-template-columns:repeat(3,1fr)}.hpi .hklima div div{font-size:17px}
+.hpi{display:block;width:100%;text-align:left;font:inherit;color:inherit}.hpi .hklima{grid-template-columns:repeat(3,1fr)}.klegende span{display:inline-flex;align-items:center;gap:5px;margin-right:12px}.klegende i{width:10px;height:10px;border-radius:3px;display:inline-block}.hpi .hklima div div{font-size:17px}
 .hraum{font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0}
 .vergleich{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px}
 .chip i,.legende i,.ktipp i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
@@ -339,7 +339,7 @@ $("tabs").addEventListener("click", e => { const b = e.target.closest("button");
 document.addEventListener("click", e => { const a = e.target.closest("[data-goto]"); if (a) { e.preventDefault(); zeige(a.dataset.goto); } });
 
 let timer = null;
-function stopTimer() { clearInterval(timer); timer = null; }
+function stopTimer() { clearInterval(timer); timer = null; liveStop(); }   // auch die Live-Verbindung zum Pi schliessen
 // Nach dem Laden nur in die Kopfzeile schreiben, wenn der Reiter noch offen ist (sonst überschreibt er einen anderen)
 const istAktiv = id => aktiv && aktiv.id === id;
 
@@ -756,9 +756,80 @@ function renderHome(el) {
   if (homeAnsicht === "einstellungen") return homeEinstellungen(el);
   if (homeAnsicht.startsWith("klima:")) return homeKlima(el, homeAnsicht.slice(6));
   if (homeAnsicht === "pi") return homePi(el);
-  el.innerHTML = '<p class="muted">Verbinde mit dem Pi …</p>';
+  if (!homeStates) el.innerHTML = '<p class="muted">Verbinde mit dem Pi …</p>';
+  else homeZeichnen(el);                         // letzter bekannter Stand sofort, frische Daten kommen gleich
   homeLaden(el);
-  timer = setInterval(() => istAktiv("home") && !lichtFenster && !lichtDruck && homeLaden(el), 10000);
+  liveStart(el);
+  // Live: Änderungen kommen sofort über die WebSocket-Verbindung; zusätzlich jede Minute alles abgleichen
+  // (Raumklima-Liste, verpasste Meldungen). Ohne Live-Verbindung: wie bisher alle 10 Sekunden.
+  timer = setInterval(() => istAktiv("home") && !lichtFenster && !lichtDruck
+    && (!(haLive && haLive.ok) || Date.now() - homeVollStand > 60000) && homeLaden(el), 10000);
+}
+
+/* ---- Live-Verbindung: Home Assistant meldet jede Zustandsänderung sofort (WebSocket) ----
+   Spart gegenüber der 10-Sekunden-Abfrage Daten und Akku; bricht sie ab, wird mit Pausen neu verbunden. */
+let haLive = null, liveVersuch = 0, liveWieder = 0;
+let homeStates = null, homeKlimaDaten = [], homeVollStand = 0, homeZeichnenT = 0;
+function liveStop() {
+  clearTimeout(liveWieder); clearTimeout(homeZeichnenT);
+  if (haLive) { haLive.zu = true; try { haLive.ws.close(); } catch (e) {} haLive = null; }
+}
+function liveStart(el) {
+  liveStop();
+  const z = haZugang();
+  if (!z || !("WebSocket" in window)) return;
+  const v = { ws: new WebSocket(z.url.replace(/^http/, "ws") + "/api/websocket"), zu: false, ok: false };
+  haLive = v;
+  v.ws.onmessage = e => {
+    if (haLive !== v) return;
+    const m = JSON.parse(e.data);
+    if (m.type === "auth_required") v.ws.send(JSON.stringify({ type: "auth", access_token: z.token }));
+    else if (m.type === "auth_invalid") { v.zu = true; v.ws.close(); }
+    else if (m.type === "auth_ok") v.ws.send(JSON.stringify({ id: 1, type: "subscribe_events", event_type: "state_changed" }));
+    else if (m.id === 1 && m.type === "result" && m.success) {
+      v.ok = true;
+      if (liveVersuch > 0) homeLaden(el); else homeZeichnenPlanen(el);   // nach Unterbruch: Verpasstes nachholen
+      liveVersuch = 0;
+    } else if (m.type === "event" && homeStates) {
+      const d = m.event.data;
+      if (d.new_state) homeStates[d.entity_id] = d.new_state; else delete homeStates[d.entity_id];
+      homeZeichnenPlanen(el);
+    }
+  };
+  v.ws.onclose = () => {
+    if (v.zu || haLive !== v) return;
+    haLive = null;
+    homeZeichnenPlanen(el);                                    // Fusszeile: nicht mehr live
+    const pause = [2, 5, 10, 30][Math.min(liveVersuch++, 3)] * 1000;
+    liveWieder = setTimeout(() => { if (istAktiv("home") && homeAnsicht === "start" && document.visibilityState === "visible") liveStart(el); }, pause);
+  };
+}
+// Mehrere Meldungen kurz hintereinander (z. B. Szene schaltet 3 Lampen) nur einmal zeichnen
+function homeZeichnenPlanen(el) {
+  clearTimeout(homeZeichnenT);
+  homeZeichnenT = setTimeout(() => {
+    if (!istAktiv("home") || homeAnsicht !== "start" || !homeStates) return;
+    if (lichtFenster || lichtDruck) return homeZeichnenPlanen(el);   // Finger auf Knopf / Fenster offen: später
+    homeZeichnen(el);
+  }, 250);
+}
+
+/* ---- Nur Geändertes ersetzen statt den ganzen Tab neu aufzubauen ----
+   Knöpfe, Scroll-Position und Bildschirmleser bleiben ruhig; Klick-Funktionen werden nach jedem Zeichnen neu gesetzt
+   (immer als on…-Eigenschaft, darum doppelt sich nichts). */
+function morph(alt, html) { const t = document.createElement("template"); t.innerHTML = html; morphKinder(alt, t.content); }
+function morphKinder(alt, neu) {
+  const a = [...alt.childNodes], n = [...neu.childNodes];
+  n.forEach((nk, i) => {
+    const ak = a[i];
+    if (!ak) return alt.appendChild(nk);
+    if (ak.nodeType !== nk.nodeType || ak.nodeName !== nk.nodeName) return alt.replaceChild(nk, ak);
+    if (ak.nodeType !== 1) { if (ak.nodeValue !== nk.nodeValue) ak.nodeValue = nk.nodeValue; return; }
+    for (const at of [...ak.attributes]) if (!nk.hasAttribute(at.name)) ak.removeAttribute(at.name);
+    for (const at of nk.attributes) if (ak.getAttribute(at.name) !== at.value) ak.setAttribute(at.name, at.value);
+    morphKinder(ak, nk);
+  });
+  for (let i = a.length - 1; i >= n.length; i--) a[i].remove();
 }
 
 // Öffnet die Tailscale-App (verbinden muss man dort selbst – eine Web-App darf kein VPN starten).
@@ -783,11 +854,20 @@ async function homeLaden(el) {
     return;
   }
   if (!istAktiv("home") || lauf !== homeLauf || homeAnsicht !== "start") return;
-  const s = Object.fromEntries(st.map(x => [x.entity_id, x]));
+  homeStates = Object.fromEntries(st.map(x => [x.entity_id, x]));
+  if (Array.isArray(klima) && klima.length) homeKlimaDaten = klima;
+  homeVollStand = Date.now();
+  homeZeichnen(el);
+}
+
+function homeZeichnen(el) {
+  const s = homeStates;
+  // Raumklima-Werte aus den aktuellen (live) Zuständen; die Liste der Sensoren kommt aus der Minuten-Abfrage
+  const klima = homeKlimaDaten.map(k => { const w = s[k.id] && parseFloat(s[k.id].state); return isNaN(w) ? k : { ...k, wert: w }; });
   const tv = s[HA_TV], pc = s[HA_PC];
   const tvAn = tv && tv.state === "on";
   const knopf = (id, text, haupt) => `<button class="hk ${haupt ? "gross" : "zweit"}" data-skript="${id}" ${haBusy ? "disabled" : ""}>${haBusy === id ? "Läuft …" : text}</button>`;
-  el.innerHTML = `
+  morph(el, `
     ${alarmHtml(s)}
     <div class="card hgeraet"><div class="ch"><h2>📺 Fernseher</h2><span class="hstat ${tvAn ? "an" : ""}">${tv ? (tvAn ? "an" : "aus") : "unbekannt"}</span></div>
       <div class="hknoepfe">${knopf("plex_starten", "▶ Plex starten", true)}${knopf("tv_ausschalten", "Ausschalten", false)}</div></div>
@@ -796,7 +876,8 @@ async function homeLaden(el) {
     ${lichtHtml(s)}
     ${piHtml(s)}
     ${gaesteHtml(s)}
-    <p class="muted" style="margin:4px 4px 0">Stand ${hhmm(new Date())} · aktualisiert alle 10 Sekunden</p>` + homeFuss();
+    <p class="muted" style="margin:4px 4px 0">${haLive && haLive.ok ? "● Live verbunden – Änderungen erscheinen sofort"
+      : `Stand ${hhmm(new Date())} · aktualisiert alle 10 Sekunden`}</p>` + homeFuss());
   lichtKnoepfe(el, s);
   gaesteKnoepfe(el);
   alarmKnopf(el);
@@ -1310,43 +1391,76 @@ async function homeKlima(el, raum) {
   grafiken.forEach(g => g.onZeit = t => grafiken.forEach(h => h.zeige(t)));
 }
 
-/* ---- Pi: Auslastung (RAM, Prozessor, Temperatur) – werden in Home Assistant alle 30 s gemessen ---- */
+/* ---- Pi: Auslastung – Home-Assistant-Integration «Systemmonitor» (misst alle 15–30 s) ----
+   Jede Kachel ist ein Verlauf; «Netzwerk» zeigt Eingang und Ausgang zusammen (gleiche Einheit). */
+const PI_SM = "sensor.system_monitor_";
 const PI_WERTE = [
-  { id: "sensor.pi_ram_belegt",  titel: "🧠 Arbeitsspeicher", kurz: "RAM",        einheit: "%",  prozent: true, minSpanne: 10, farbe: "var(--serie-1)" },
-  { id: "sensor.pi_prozessor",   titel: "⚙️ Prozessor",       kurz: "Prozessor",  einheit: "%",  prozent: true, minSpanne: 10, farbe: "var(--serie-2)" },
-  { id: "sensor.pi_temperatur",  titel: "🌡️ Temperatur",      kurz: "Temperatur", einheit: "°C", minSpanne: 5,  farbe: "var(--serie-3)" },
+  { kurz: "RAM",        titel: "🧠 Arbeitsspeicher",   einheit: "%",    prozent: true, minSpanne: 10,
+    reihen: [{ id: PI_SM + "arbeitsspeicher_auslastung" }] },
+  { kurz: "Prozessor",  titel: "⚙️ Prozessor",         einheit: "%",    prozent: true, minSpanne: 10,
+    reihen: [{ id: PI_SM + "prozessor_auslastung" }] },
+  { kurz: "Temperatur", titel: "🌡️ Temperatur",        einheit: "°C",   minSpanne: 5,
+    reihen: [{ id: PI_SM + "prozessortemperatur" }] },
+  { kurz: "Speicher",   titel: "💾 Speicherkarte belegt", einheit: "%",  prozent: true, minSpanne: 2,
+    reihen: [{ id: PI_SM + "massenspeicher_auslastung_config" }] },
+  { kurz: "Netzwerk",   titel: "📶 Netzwerk",           einheit: "kB/s", minSpanne: 5, legende: true,
+    reihen: [{ id: PI_SM + "eingehender_netzwerkdurchsatz_end0", name: "↓ Eingang", faktor: 1000 },
+             { id: PI_SM + "ausgehender_netzwerkdurchsatz_end0", name: "↑ Ausgang", faktor: 1000, farbe: "var(--serie-2)" }] },
+  { kurz: "Last",       titel: "📊 Last (5 Min.)",      einheit: "",     minSpanne: 0.5,
+    reihen: [{ id: PI_SM + "last_5_min" }] },
 ];
-let piWerte = {}, piZeitraum = "24h";
-const piZahl = v => (Math.round(v * 10) / 10).toLocaleString("de-CH");
+const PI_LAUFZEIT = PI_SM + "betriebszeit";
+let piStates = {}, piZeitraum = "24h";
+const piZahl = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10).toLocaleString("de-CH");
+const piWert = (r, s = piStates) => { const v = s[r.id] && parseFloat(s[r.id].state); return isNaN(v) ? null : v * (r.faktor || 1); };
+const piText = (w, s) => w.reihen.length > 1
+  ? w.reihen.map(r => piWert(r, s) == null ? "" : `${r.name.slice(0, 1)}${piZahl(piWert(r, s))}`).join(" ")
+  : (piWert(w.reihen[0], s) == null ? "–" : `${piZahl(piWert(w.reihen[0], s))} ${w.einheit}`);
+// Laufzeit seit dem letzten Start des Pi, z. B. «3 T 1 Std.»
+function piLaufzeit(s) {
+  const st = s[PI_LAUFZEIT], t = st && Date.parse(st.state);
+  if (!t) return "";
+  const min = Math.max(0, Math.floor((Date.now() - t) / 6e4)), tage = Math.floor(min / 1440), std = Math.floor(min % 1440 / 60);
+  return tage ? `${tage} T ${std} Std.` : std ? `${std} Std. ${min % 60} Min.` : `${min} Min.`;
+}
 function piHtml(s) {
-  const da = PI_WERTE.filter(w => s[w.id] && !isNaN(parseFloat(s[w.id].state)));
+  const da = PI_WERTE.filter(w => w.reihen.some(r => piWert(r, s) != null));
   if (!da.length) return "";
-  da.forEach(w => piWerte[w.id] = parseFloat(s[w.id].state));
+  piStates = s;
+  const lz = piLaufzeit(s);
   return `<button class="card hpi" id="piKarte"><div class="ch"><h2 class="hh">🍓 Pi</h2><span class="muted">Antippen: Verlauf</span></div>
-    <div class="hklima">${da.map(w => `<div><b>${w.kurz}</b><div>${piZahl(piWerte[w.id])} ${w.einheit}</div></div>`).join("")}</div></button>`;
+    <div class="hklima">${da.map(w => `<div><b>${w.kurz}${w.reihen.length > 1 ? ` <small class="muted">${w.einheit}</small>` : ""}</b><div>${esc(piText(w, s))}</div></div>`).join("")}
+      ${lz ? `<div><b>Laufzeit</b><div>${esc(lz)}</div></div>` : ""}</div></button>`;
 }
 async function homePi(el) {
   if (istAktiv("home")) $("subtitle").textContent = "Raspberry Pi";
   const zr = KLIMA_ZEITRAUM.find(z => z.id === piZeitraum);
+  const lz = piLaufzeit(piStates);
   el.innerHTML = `<div class="chips">${KLIMA_ZEITRAUM.map(z => `<button class="chip ${z.id === zr.id ? "on" : ""}" data-zr="${z.id}">${z.name}</button>`).join("")}</div>
+    ${lz ? `<p class="muted" style="margin:0 4px 10px">Läuft seit ${esc(lz)} ohne Neustart.</p>` : ""}
     <div id="piKurven"><p class="muted">Lade Verlauf …</p></div>
     <p class="muted" style="margin:10px 4px 0"><a href="#" id="pZurueck" style="color:inherit">← Zurück zur Übersicht</a></p>`;
   $("pZurueck").onclick = e => { e.preventDefault(); homeAnsicht = "start"; renderHome(el); };
   el.querySelectorAll("[data-zr]").forEach(b => b.onclick = () => { piZeitraum = b.dataset.zr; homePi(el); });
   let daten; const lauf = ++kurvenLauf;
-  try { daten = await klimaStatistik(PI_WERTE.map(w => w.id), zr); }
+  try { daten = await klimaStatistik(PI_WERTE.flatMap(w => w.reihen.map(r => r.id)), zr); }
   catch (e) { if (lauf === kurvenLauf && $("piKurven")) $("piKurven").innerHTML = '<p class="err">Verlauf konnte nicht geladen werden.</p>'; return; }
   if (!istAktiv("home") || homeAnsicht !== "pi" || lauf !== kurvenLauf) return;
+  // Werte umrechnen (Netzwerk: MB/s -> kB/s)
+  const punkte = r => (daten[r.id] || []).map(p => { const f = r.faktor || 1, m = v => (v == null ? v : v * f);
+    return { ...p, mean: m(p.mean), min: m(p.min), max: m(p.max) }; });
   $("piKurven").innerHTML = PI_WERTE.map((w, i) => {
-    const pk = daten[w.id] || [], werte = pk.flatMap(p => [p.min ?? p.mean, p.max ?? p.mean]).filter(v => v != null);
-    return `<div class="card kurve"><div class="ch"><h2>${w.titel}</h2>
-        <span class="jetzt">${piWerte[w.id] != null ? piZahl(piWerte[w.id]) + " " + w.einheit : ""}</span></div>
+    const werte = w.reihen.flatMap(r => punkte(r).flatMap(p => [p.min ?? p.mean, p.max ?? p.mean])).filter(v => v != null);
+    const legende = w.legende ? `<p class="muted kmm klegende">${w.reihen.map(r =>
+      `<span><i style="background:${r.farbe || "var(--serie-1)"}"></i>${esc(r.name)}</span>`).join("")}</p>` : "";
+    return `<div class="card kurve"><div class="ch"><h2>${w.titel}</h2><span class="jetzt">${esc(piText(w, piStates))}${w.reihen.length > 1 ? " " + w.einheit : ""}</span></div>
       ${werte.length ? `<p class="muted kmm">Tief ${piZahl(Math.min(...werte))} · Hoch ${piZahl(Math.max(...werte))} ${w.einheit}</p>` : ""}
-      <div class="kgrafik" data-pi="${i}"></div></div>`;
+      ${legende}<div class="kgrafik" data-pi="${i}"></div></div>`;
   }).join("");
   const grafiken = PI_WERTE.map((w, i) => kurveZeichnen($("piKurven").querySelector(`[data-pi="${i}"]`),
-    [{ raum: w.kurz, farbe: w.farbe, punkte: daten[w.id] || [] }], zr, "pi", { einheit: w.einheit, prozent: w.prozent, minSpanne: w.minSpanne, titel: w.kurz }));
-  grafiken.forEach(g => g.onZeit = t => grafiken.forEach(h => h.zeige(t)));   // Fadenkreuz in allen drei gleichzeitig
+    w.reihen.map(r => ({ raum: r.name || w.kurz, farbe: r.farbe || "var(--serie-1)", punkte: punkte(r) })),
+    zr, "pi", { einheit: w.einheit, prozent: w.prozent, abNull: true, minSpanne: w.minSpanne, titel: w.kurz }));
+  grafiken.forEach(g => g.onZeit = t => grafiken.forEach(h => h.zeige(t)));   // Fadenkreuz in allen Verläufen gleichzeitig
 }
 
 function kurveZeichnen(box, reihen, zr, art, opt = {}) {
@@ -1359,9 +1473,10 @@ function kurveZeichnen(box, reihen, zr, art, opt = {}) {
   let lo = Math.min(...alle), hi = Math.max(...alle);
   if (art === "humidity" && hi >= FEUCHT_GRENZE - 5) hi = Math.max(hi, FEUCHT_GRENZE + 2);
   const spanne = Math.max(hi - lo, opt.minSpanne ?? (art === "humidity" ? 10 : 2));
-  const schritt = [0.5, 1, 2, 5, 10, 20].find(s => spanne / s <= 4) || 20;
+  const schritt = [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(s => spanne / s <= 4) || 10000;
   lo = Math.floor((lo - spanne * 0.05) / schritt) * schritt; hi = Math.ceil((hi + spanne * 0.05) / schritt) * schritt;
-  if (opt.prozent) { lo = Math.max(0, lo); hi = Math.min(100, hi); }
+  if (opt.prozent || opt.abNull) lo = Math.max(0, lo);
+  if (opt.prozent) hi = Math.min(100, hi);
   const y = v => O + (hi - v) / (hi - lo) * (H - O - U);
   // Linie mit Lücken, wo Messwerte fehlen (z. B. Sensor ohne Batterie)
   const luecke = { "5minute": 15 * 6e4, hour: 3 * 36e5, day: 2 * 864e5 }[zr.periode];
@@ -1380,7 +1495,7 @@ function kurveZeichnen(box, reihen, zr, art, opt = {}) {
     return "M" + ok.map(p => x(p.start).toFixed(1) + "," + y(p.max).toFixed(1)).join("L")
          + "L" + ok.slice().reverse().map(p => x(p.start).toFixed(1) + "," + y(p.min).toFixed(1)).join("L") + "Z";
   };
-  const yTicks = []; for (let v = lo; v <= hi + 1e-9; v += schritt) yTicks.push(Math.round(v * 10) / 10);
+  const yTicks = []; for (let v = lo; v <= hi + 1e-9; v += schritt) yTicks.push(Math.round(v * 100) / 100);
   // Zeitachse: sinnvolle Marken je Zeitraum
   const xTicks = [], d0 = new Date(start);
   if (zr.id === "24h") { d0.setMinutes(0, 0, 0); d0.setHours(Math.ceil(d0.getHours() / 6) * 6); for (let t = +d0; t < ende; t += 6 * 36e5) xTicks.push([t, hhmm(new Date(t))]); }
@@ -1401,7 +1516,7 @@ function kurveZeichnen(box, reihen, zr, art, opt = {}) {
     ${reihen.map(r => `<circle r="4.5" class="kpunkt" style="fill:${farbe(r)}" visibility="hidden"/>`).join("")}
   </svg><div class="ktipp" hidden></div>`;
   const svg = box.querySelector("svg"), kreuz = svg.querySelector(".kkreuz"), punkte = [...svg.querySelectorAll(".kpunkt")], tipp = box.querySelector(".ktipp");
-  const einheit = opt.einheit || (art === "humidity" ? "%" : "°C");
+  const einheit = opt.einheit ?? (art === "humidity" ? "%" : "°C");
   const zeitText = t => zr.periode === "day" ? new Date(t).toLocaleDateString("de-CH", { weekday: "short", day: "numeric", month: "numeric" })
     : new Date(t).toLocaleString("de-CH", { weekday: "short", hour: "2-digit", minute: "2-digit" });
   const g = {
@@ -1433,7 +1548,7 @@ const homeFuss = () => '<p class="muted" style="margin:14px 4px 0"><a href="#" i
 function homeFussAktiv(el) {
   $("haTrennen").onclick = e => {
     e.preventDefault();
-    if (confirm("Adresse und Zugriffstoken von diesem Gerät löschen?")) { localStorage.removeItem("ha"); renderHome(el); }
+    if (confirm("Adresse und Zugriffstoken von diesem Gerät löschen?")) { localStorage.removeItem("ha"); homeStates = null; homeKlimaDaten = []; renderHome(el); }
   };
 }
 
