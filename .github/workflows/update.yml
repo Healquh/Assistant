@@ -10,18 +10,17 @@ on:
     branches: [main]
   workflow_dispatch: {}       # manuell starten: Actions → "Run workflow"
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write         # Menüdaten ins Repository speichern
+      pages: read             # configure-pages liest die Pages-Einstellungen
+    concurrency:
+      group: menues           # nur ein Menü-Lauf gleichzeitig (Commit/Push)
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
 
@@ -65,6 +64,15 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # Nur das Veröffentlichen wartet aufeinander (Menü- und Polizei-Ablauf). Das Auslesen läuft frei, damit ein
+    # wartender Lauf des einen Ablaufs nie den des anderen abbricht. Wird ein wartender Deploy durch einen
+    # neueren ersetzt, ist nichts verloren: die Menüs sind im Repository und kommen mit dem nächsten Deploy mit.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

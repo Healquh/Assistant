@@ -7,18 +7,14 @@ on:
     - cron: "11 5-21 * * *"   # stündlich, ca. 06–22 Uhr Schweizer Zeit (Winter)
   workflow_dispatch: {}
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages                # nicht gleichzeitig mit dem Menü-Ablauf veröffentlichen
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -35,6 +31,15 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # Nur das Veröffentlichen wartet aufeinander (Menü- und Polizei-Ablauf). Das Auslesen läuft frei, damit ein
+    # wartender Lauf des einen Ablaufs nie den des anderen abbricht. Wird ein wartender Deploy durch einen
+    # neueren ersetzt, ist nichts verloren: die Menüs sind im Repository und kommen mit dem nächsten Deploy mit.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
