@@ -4,7 +4,8 @@ Medienmitteilungen der Kantonspolizei St.Gallen -> site/data/kapo.json
 
 sg.ch bietet einen RSS-Feed, erlaubt dem Browser aber keinen direkten Abruf (kein CORS).
 Darum holt GitHub den Feed (stündlich) und legt ihn als JSON neben die App.
-Schlägt der Abruf fehl, bleibt die bisherige Datei unverändert.
+Schlägt der Abruf fehl, bleibt die bisherige Datei unverändert. Im GitHub-Runner gibt es keine bisherige
+Datei (nicht im Repository) – dann wird die aktuell veröffentlichte geholt, sonst fehlte sie nach dem Deploy.
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ FEED = "https://www.sg.ch/sicherheit/kantonspolizei/_jcr_content/NewsPar.RssFeed
 ZIEL = os.path.join(os.path.dirname(__file__), "..", "site", "data", "kapo.json")
 HEADERS = {"User-Agent": "Mozilla/5.0 (assistant-news-reader)"}
 ANZAHL = 20
+VEROEFFENTLICHT = "https://healquh.github.io/Assistant/data/kapo.json"
 
 
 def _text(fragment: str) -> str:
@@ -51,6 +53,23 @@ def meldungen(xml_text: str) -> list[dict]:
     return liste[:ANZAHL]
 
 
+def _veroeffentlichte_behalten() -> None:
+    """Die live veröffentlichte Datei übernehmen, damit der nächste Deploy sie nicht löscht."""
+    try:
+        antwort = netz.hole(VEROEFFENTLICHT, HEADERS, 30)
+        antwort.raise_for_status()
+        daten = antwort.json()
+        if not daten.get("meldungen"):
+            raise ValueError("leer")
+    except Exception as e:
+        print(f"::warning::Auch die veröffentlichte Datei ist nicht abrufbar: {type(e).__name__}: {e}")
+        return
+    os.makedirs(os.path.dirname(ZIEL), exist_ok=True)
+    with open(ZIEL, "w", encoding="utf-8") as f:
+        json.dump(daten, f, ensure_ascii=False, indent=1)
+    print("Bisher veröffentlichte Meldungen übernommen")
+
+
 def main() -> int:
     try:
         liste = meldungen(netz.hole(FEED, HEADERS, 30).text)
@@ -58,6 +77,8 @@ def main() -> int:
             raise ValueError("Feed enthält keine Meldungen")
     except Exception as e:      # bisherige Datei behalten, Fehler im Protokoll sichtbar
         print(f"::warning::Kantonspolizei-Meldungen nicht aktualisiert: {type(e).__name__}: {e}")
+        if not os.path.exists(ZIEL):
+            _veroeffentlichte_behalten()
         return 0
     os.makedirs(os.path.dirname(ZIEL), exist_ok=True)
     with open(ZIEL, "w", encoding="utf-8") as f:

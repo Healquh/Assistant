@@ -66,3 +66,22 @@ def test_main_behaelt_alte_datei_bei_fehler(monkeypatch, tmp_path):
     monkeypatch.setattr(kapo.netz, "hole", kaputt)
     assert kapo.main() == 0
     assert json.loads(ziel.read_text(encoding="utf-8"))["meldungen"][0]["titel"] == "alt"
+
+
+def test_main_uebernimmt_veroeffentlichte_datei_wenn_keine_lokale(monkeypatch, tmp_path):
+    # im GitHub-Runner fehlt kapo.json (nicht im Repository): sonst wäre sie nach dem Deploy weg
+    ziel = tmp_path / "data" / "kapo.json"
+    monkeypatch.setattr(kapo, "ZIEL", str(ziel))
+
+    class _Json:
+        def raise_for_status(self): pass
+        def json(self): return {"aktualisiert": "x", "meldungen": [{"titel": "live"}]}
+
+    def hole(url, *a, **k):
+        if url == kapo.FEED:
+            raise kapo.netz.requests.ConnectionError("weg")
+        return _Json()
+
+    monkeypatch.setattr(kapo.netz, "hole", hole)
+    assert kapo.main() == 0
+    assert json.loads(ziel.read_text(encoding="utf-8"))["meldungen"][0]["titel"] == "live"
