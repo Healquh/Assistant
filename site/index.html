@@ -94,7 +94,7 @@ details.info{margin-top:6px}details.info summary{cursor:pointer;color:var(--mut)
 .hst .nr{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;margin-right:10px}
 .hst.schnell{background:var(--ink);color:var(--bg);border-color:var(--ink)}.hst.schnell .muted{color:var(--bg);opacity:.75}
 .card.tipp{background:color-mix(in srgb,#e0a458 18%,var(--card));border-color:#e0a458;font-size:14.5px}
-.karte{height:220px;border-radius:12px;margin-top:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.karte{height:300px;border-radius:12px;margin-top:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
 .hstpin{background:#1f2421;color:#fff;border:2px solid #fff;border-radius:50%;font:700 12px/22px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .leaflet-container{font:inherit}
 .con.ausweich{border:2px dashed #b5562f}
@@ -207,6 +207,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .hlive{margin-left:8px;white-space:nowrap}.hlive i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:5px;vertical-align:1px}
 .hlive.an i{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}
 @media (prefers-color-scheme:dark){:root{--serie-1:#338ced;--serie-2:#e76624;--serie-3:#00a888;--ok:#3fb96f}}
+.agtop{margin:0;padding-left:22px}.agtop li{padding:3px 0}.agtop li span{word-break:break-all}.agtop li b{float:right;margin-left:10px;font-weight:600}
 .hpi{display:block;width:100%;text-align:left;font:inherit;color:inherit}.hpi .hklima{grid-template-columns:repeat(3,1fr)}.klegende span{display:inline-flex;align-items:center;gap:5px;margin-right:12px}.klegende i{width:10px;height:10px;border-radius:3px;display:inline-block}.hpi .hklima div div{font-size:17px}
 .hraum{font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0}
 .vergleich{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px}
@@ -760,6 +761,7 @@ function renderHome(el) {
   if (homeAnsicht === "einstellungen") return homeEinstellungen(el);
   if (homeAnsicht.startsWith("klima:")) return homeKlima(el, homeAnsicht.slice(6));
   if (homeAnsicht === "pi") return homePi(el);
+  if (homeAnsicht === "adguard") return homeAdguard(el);
   if (!homeStates) el.innerHTML = '<p class="muted">Verbinde mit dem Pi …</p>';
   else homeZeichnen(el);                         // letzter bekannter Stand sofort, frische Daten kommen gleich
   homeLaden(el);
@@ -879,6 +881,7 @@ function homeZeichnen(el) {
     ${klimaHtml(klima)}
     ${lichtHtml(s)}
     ${piHtml(s)}
+    ${adguardHtml(s)}
     ${gaesteHtml(s)}
 ` + homeFuss());
   // Kopfzeile: grüner Punkt = live verbunden (Änderungen sofort), grau = Abfrage alle 10 Sekunden
@@ -890,6 +893,7 @@ function homeZeichnen(el) {
   gaesteKnoepfe(el);
   alarmKnopf(el);
   if ($("piKarte")) $("piKarte").onclick = () => { homeAnsicht = "pi"; stopTimer(); renderHome(el); scrollTo(0, 0); };
+  if ($("agKarte")) $("agKarte").onclick = () => { homeAnsicht = "adguard"; stopTimer(); renderHome(el); scrollTo(0, 0); };
   el.querySelectorAll("[data-raum]").forEach(b => b.onclick = () => { homeAnsicht = "klima:" + b.dataset.raum; stopTimer(); renderHome(el); scrollTo(0, 0); });
   el.querySelectorAll("[data-skript]").forEach(b => b.onclick = async () => {
     haBusy = b.dataset.skript; homeLaden(el);
@@ -1356,7 +1360,7 @@ function klimaStatistik(ids, zr) {
 }
 
 // Zeitraum-Auswahl und «Zurück» bleiben beim Scrollen oben unter dem Header stehen
-const zeitraumLeiste = zr => `<div class="stick zrstick"><div class="chips zrleiste">${KLIMA_ZEITRAUM.map(z =>
+const zeitraumLeiste = (zr, liste = KLIMA_ZEITRAUM) => `<div class="stick zrstick"><div class="chips zrleiste">${liste.map(z =>
   `<button class="chip ${z.id === zr.id ? "on" : ""}" data-zr="${z.id}">${z.name}</button>`).join("")}<button class="chip zurueck" id="kZurueck">← Zurück</button></div></div>`;
 
 async function homeKlima(el, raum) {
@@ -1473,6 +1477,58 @@ async function homePi(el) {
   grafiken.forEach(g => g.onZeit = t => grafiken.forEach(h => h.zeige(t)));   // Fadenkreuz in allen Verläufen gleichzeitig
 }
 
+/* ---- AdGuard: Statistik aus Home Assistant (REST-Sensor holt sie alle 5 Min. von AdGuard auf dem Pi) ----
+   Tageswerte der letzten 90 Tage; der letzte Wert jeder Liste ist «heute». Top-Listen gelten für die ganzen 90 Tage. */
+const HA_ADGUARD = "sensor.adguard_statistik", HA_ADGUARD_REGELN = "sensor.adguard_regeln";
+const AG_ZEITRAUM = [
+  { id: "7d",  name: "7 Tage",  tage: 7,  ms: 7 * 864e5,  periode: "day", band: false },
+  { id: "30d", name: "30 Tage", tage: 30, ms: 30 * 864e5, periode: "day", band: false },
+  { id: "90d", name: "90 Tage", tage: 90, ms: 90 * 864e5, periode: "day", band: false },
+];
+let agStates = {}, agZeitraum = "30d";
+const agZahl = v => Math.round(v).toLocaleString("de-CH");
+const agAnteil = (b, q) => q ? (Math.round(b / q * 1000) / 10).toLocaleString("de-CH") + " %" : "–";
+function agTage(a) {      // Tageswerte mit Datum (Tagesbeginn), ältester zuerst
+  const q = a.dns_queries || [], b = a.blocked_filtering || [], heute = new Date(); heute.setHours(0, 0, 0, 0);
+  const tage = q.map((n, i) => { const d = new Date(heute); d.setDate(d.getDate() - (q.length - 1 - i)); return { start: +d, q: n, b: b[i] || 0 }; });
+  const erster = tage.findIndex(t => t.q > 0);      // Tage vor dem Start von AdGuard weglassen (sonst falsche Nullen)
+  return erster < 0 ? [] : tage.slice(erster);
+}
+function adguardHtml(s) {
+  const st = s[HA_ADGUARD]; if (!st || !st.attributes || !st.attributes.dns_queries) return "";
+  agStates = s;
+  const a = st.attributes, q = a.dns_queries.at(-1) || 0, b = a.blocked_filtering.at(-1) || 0, r = s[HA_ADGUARD_REGELN];
+  const kachel = (t, w) => `<div><b>${t}</b><div>${esc(w)}</div></div>`;
+  return `<button class="card hpi" id="agKarte"><div class="ch"><h2 class="hh">🛡️ AdGuard</h2><span class="muted">Antippen: Details</span></div>
+    <div class="hklima">${kachel("Anfragen", agZahl(q))}${kachel("Blockiert", agZahl(b))}${kachel("Anteil", agAnteil(b, q))}
+      ${r && !isNaN(+r.state) ? kachel("Regeln", agZahl(+r.state)) : ""}${a.avg_processing_time != null ? kachel("Antwort", Math.round(a.avg_processing_time * 1000) + " ms") : ""}</div>
+    <p class="muted kmm" style="margin:8px 0 0">Heute, seit Mitternacht</p></button>`;
+}
+function homeAdguard(el) {
+  if (istAktiv("home")) $("subtitle").textContent = "AdGuard";
+  const zr = AG_ZEITRAUM.find(z => z.id === agZeitraum), st = agStates[HA_ADGUARD], a = (st && st.attributes) || {};
+  const tage = agTage(a).slice(-zr.tage), sq = tage.reduce((x, t) => x + t.q, 0), sb = tage.reduce((x, t) => x + t.b, 0);
+  const top = (a.top_blocked_domains || []).slice(0, 15).map(d => Object.entries(d)[0]);
+  el.innerHTML = `${zeitraumLeiste(zr, AG_ZEITRAUM)}
+    <div class="card"><div class="ch"><h2>📊 ${zr.name}</h2></div>
+      <div class="hklima"><div><b>Anfragen</b><div>${agZahl(sq)}</div></div><div><b>Blockiert</b><div>${agZahl(sb)}</div></div><div><b>Anteil</b><div>${agAnteil(sb, sq)}</div></div></div></div>
+    <div class="card kurve"><div class="ch"><h2>🌐 Anfragen pro Tag</h2></div>
+      <p class="muted kmm klegende"><span><i style="background:var(--serie-1)"></i>Anfragen</span><span><i style="background:var(--serie-2)"></i>Blockiert</span></p>
+      <div class="kgrafik" id="agK1"></div></div>
+    <div class="card kurve"><div class="ch"><h2>🛡️ Anteil blockiert</h2></div><div class="kgrafik" id="agK2"></div></div>
+    <div class="card"><div class="ch"><h2>🚫 Am häufigsten blockiert</h2></div>
+      ${top.length ? `<ol class="agtop">${top.map(([d, n]) => `<li><span>${esc(d)}</span><b>${agZahl(n)}</b></li>`).join("")}</ol>` : '<p class="muted">Noch nichts blockiert.</p>'}
+      <p class="muted kmm" style="margin:8px 0 0">Über die ganze gespeicherte Statistik (bis 90 Tage), nicht nur den gewählten Zeitraum. Alle Geräte erscheinen als Router, weil er die Anfragen weiterleitet.</p></div>`;
+  $("kZurueck").onclick = () => { homeAnsicht = "start"; renderHome(el); scrollTo(0, 0); };
+  el.querySelectorAll("[data-zr]").forEach(b => b.onclick = () => { agZeitraum = b.dataset.zr; homeAdguard(el); });
+  const g1 = kurveZeichnen($("agK1"), [{ raum: "Anfragen", farbe: "var(--serie-1)", punkte: tage.map(t => ({ start: t.start, mean: t.q })) },
+                                       { raum: "Blockiert", farbe: "var(--serie-2)", punkte: tage.map(t => ({ start: t.start, mean: t.b })) }],
+    zr, "adguard", { einheit: "", abNull: true, minSpanne: 10, titel: "Anfragen pro Tag" });
+  const g2 = kurveZeichnen($("agK2"), [{ raum: "Anteil", farbe: "var(--serie-2)", punkte: tage.filter(t => t.q).map(t => ({ start: t.start, mean: t.b / t.q * 100 })) }],
+    zr, "adguard", { einheit: "%", prozent: true, minSpanne: 5, titel: "Anteil blockiert" });
+  [g1, g2].forEach(g => g.onZeit = t => [g1, g2].forEach(h => h.zeige(t)));
+}
+
 function kurveZeichnen(box, reihen, zr, art, opt = {}) {
   const farbe = r => r.farbe || raumFarbe(r.raum);
   const B = box.clientWidth || 320, H = 170, L = 34, R = 8, O = 10, U = 22;
@@ -1511,7 +1567,7 @@ function kurveZeichnen(box, reihen, zr, art, opt = {}) {
   if (zr.id === "24h") { d0.setMinutes(0, 0, 0); d0.setHours(Math.ceil(d0.getHours() / 6) * 6); for (let t = +d0; t < ende; t += 6 * 36e5) xTicks.push([t, hhmm(new Date(t))]); }
   else if (zr.id === "7d") { d0.setHours(24, 0, 0, 0); for (const d = new Date(d0); +d < ende; d.setDate(d.getDate() + 1)) xTicks.push([+d, WT[(d.getDay() + 6) % 7].slice(0, 2)]); }
   else if (zr.id === "30d") { d0.setHours(24, 0, 0, 0); for (const d = new Date(d0); +d < ende; d.setDate(d.getDate() + 1)) if (d.getDay() === 1) xTicks.push([+d, `${d.getDate()}.${d.getMonth() + 1}.`]); }
-  else { const m = new Date(d0.getFullYear(), d0.getMonth() + 1, 1); for (; +m < ende; m.setMonth(m.getMonth() + 2)) xTicks.push([+m, m.toLocaleDateString("de-CH", { month: "short" })]); }
+  else { const m = new Date(d0.getFullYear(), d0.getMonth() + 1, 1); for (; +m < ende; m.setMonth(m.getMonth() + (zr.id === "90d" ? 1 : 2))) xTicks.push([+m, m.toLocaleDateString("de-CH", { month: "short" })]); }
   const grenze = art === "humidity" && FEUCHT_GRENZE < hi
     ? `<rect x="${L}" y="${y(hi)}" width="${B - L - R}" height="${y(Math.max(lo, FEUCHT_GRENZE)) - y(hi)}" class="kgefahr"/>
        <line x1="${L}" x2="${B - R}" y1="${y(FEUCHT_GRENZE)}" y2="${y(FEUCHT_GRENZE)}" class="kgrenze"/>
@@ -1533,17 +1589,18 @@ function kurveZeichnen(box, reihen, zr, art, opt = {}) {
     onZeit: null,
     zeige(t) {
       if (t == null) { kreuz.setAttribute("visibility", "hidden"); punkte.forEach(p => p.setAttribute("visibility", "hidden")); tipp.hidden = true; return; }
-      const zeilen = [];
+      const zeilen = []; let tag = null;   // bei Tageswerten: Datum des getroffenen Tages statt der Fingerposition
       reihen.forEach((r, i) => {
         const p = r.punkte.reduce((a, b) => Math.abs(b.start - t) < Math.abs(a.start - t) ? b : a, r.punkte[0] || {});
         if (!p || p.mean == null || Math.abs(p.start - t) > luecke) { punkte[i].setAttribute("visibility", "hidden"); return; }
+        if (tag == null) tag = p.start;
         punkte[i].setAttribute("cx", x(p.start)); punkte[i].setAttribute("cy", y(p.mean)); punkte[i].setAttribute("visibility", "visible");
         const w = v => (Math.round(v * 10) / 10).toLocaleString("de-CH");
         zeilen.push(`<div><i style="background:${farbe(r)}"></i>${reihen.length > 1 ? esc(r.raum) + " " : ""}<b>${w(p.mean)} ${einheit}</b>${zr.band && p.min != null ? ` <span>(${w(p.min)}–${w(p.max)})</span>` : ""}</div>`);
       });
       const px = Math.min(B - R, Math.max(L, x(t)));
       kreuz.setAttribute("x1", px); kreuz.setAttribute("x2", px); kreuz.setAttribute("visibility", "visible");
-      tipp.innerHTML = `<div class="kzeit">${zeitText(t)}</div>${zeilen.join("") || '<div class="muted">keine Messung</div>'}`;
+      tipp.innerHTML = `<div class="kzeit">${zeitText(zr.periode === "day" && tag != null ? tag : t)}</div>${zeilen.join("") || '<div class="muted">keine Messung</div>'}`;
       tipp.hidden = false;
       tipp.style.left = Math.min(B - tipp.offsetWidth, Math.max(0, px - tipp.offsetWidth / 2)) + "px";
     },
