@@ -65,8 +65,8 @@ def _download(url: str) -> bytes:
 def lade_berit(montag: dt.date) -> QuellenErgebnis:
     r = QuellenErgebnis("berit", "Berit Speicher", "#2f7d5b", berit_menu.SEITE)
     karten = _berit_karten()
-    passend = [k for k in karten if k.datum and k.datum <= montag + dt.timedelta(days=6)
-               and k.datum + dt.timedelta(days=7) > montag]
+    # Karte gehört zur Woche ihres Datums (auch wenn sie z. B. nach Ostermontag erst am Dienstag beginnt)
+    passend = [k for k in karten if k.datum and berit_menu.montag_von(k.datum) == montag]
     if not passend:
         verf = ", ".join(k.titel for k in karten) or "keine"
         r.fehler = f"Für diese Woche ist noch kein Wochenmenü online (verfügbar: {verf})."
@@ -74,7 +74,7 @@ def lade_berit(montag: dt.date) -> QuellenErgebnis:
     karte = passend[0]
     r.dokument, r.info = karte.url, karte.titel
     tage, wochenhit = berit_menu.parse_pdf_mit_wochenhit(_download(karte.url))
-    berit_menu.iso_ergaenzen(tage, karte.datum)
+    berit_menu.iso_ergaenzen(tage, montag)
     r.woche = [Eintrag("", re.sub(r"^wochen-?hit[:\s]*", "", g.beschreibung, flags=re.I).strip(), g.preis, "Wochenhit")
                for g in wochenhit if g.beschreibung or g.preis]
     for t in tage:
@@ -166,16 +166,19 @@ def lade_gemsli(montag: dt.date) -> QuellenErgebnis:
     if not shutil.which("tesseract"):
         r.fehler = "Keine Texterkennung verfügbar – siehe Originalbild."
         return r
-    gelesen = False
+    gelesen = unsicher = False
     for url in bilder[:4]:
         eintraege = _gemsli_lesen(_ocr(url), montag)
         if not eintraege:
             continue
         gelesen = True
+        unsicher = unsicher or not eintraege.sicher
         if _passt_zur_woche(eintraege, montag):
             r.bild, r.eintraege = url, eintraege
             return r
-    if gelesen:   # Menübilder lesbar, aber für eine andere Woche -> diese Woche nichts anzeigen
+    if unsicher:  # Gerichte lesbar, aber kein Datum -> Woche unklar, Bild zum Selbst-Nachsehen zeigen
+        r.fehler = "Datum im Menübild nicht lesbar – siehe Bild."
+    elif gelesen:   # Menübilder lesbar, aber für eine andere Woche -> diese Woche nichts anzeigen
         r.bild = ""
         r.fehler = "Für diese Woche ist noch kein Menü online."
     else:
@@ -183,16 +186,24 @@ def lade_gemsli(montag: dt.date) -> QuellenErgebnis:
     return r
 
 
+class _GemsliListe(list):
+    """Gerichte eines Menübilds; sicher = mindestens ein Datum passte zu seinem Wochentag (Woche bekannt)."""
+    sicher = True
+
+
 def _passt_zur_woche(eintraege: list[Eintrag], montag: dt.date) -> bool:
-    """Mehrheit der Tage liegt in der Woche ab montag.
-    (Mehrheit statt "irgendeiner", weil unlesbare Daten in _gemsli_lesen auf die gesuchte Woche fallen.)"""
+    """Mehrheit der Tage liegt in der Woche ab montag – und die Woche des Bilds ist überhaupt bekannt.
+    Ohne ein einziges sicher gelesenes Datum fallen in _gemsli_lesen alle Tage auf die gesuchte Woche;
+    so ein Bild könnte genauso gut das der Vorwoche sein und wird darum nicht als aktuell angenommen."""
+    if not getattr(eintraege, "sicher", True):
+        return False
     von, bis = montag.isoformat(), (montag + dt.timedelta(days=6)).isoformat()
     drin = sum(von <= e.datum <= bis for e in eintraege)
     return drin * 2 > len(eintraege)
 
 
 def _gemsli_lesen(text: str, montag: dt.date) -> list[Eintrag]:
-    eintraege, aktuell = [], None
+    eintraege, aktuell = _GemsliListe(), None
     wochentage, sichere_montage = [], []
     for zeile in (z.strip() for z in text.splitlines()):
         if not zeile:
@@ -220,6 +231,7 @@ def _gemsli_lesen(text: str, montag: dt.date) -> list[Eintrag]:
     # Woche des Menübilds: aus den sicher gelesenen Tagen (häufigster Montag); sonst die gesuchte Woche.
     # Jedes Gericht kommt dann auf seinen Wochentag – auch wenn die Zahl falsch gelesen wurde.
     bild_montag = max(sorted(set(sichere_montage)), key=sichere_montage.count) if sichere_montage else montag
+    eintraege.sicher = bool(sichere_montage)
     for e, wt in zip(eintraege, wochentage):
         e.datum = (bild_montag + dt.timedelta(days=wt)).isoformat()
         e.gericht = re.sub(r"\s+,", ",", re.sub(r"-\s+(?=[A-ZÄÖÜ])", "-", e.gericht)).strip(" ,")

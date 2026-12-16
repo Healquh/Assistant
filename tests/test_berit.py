@@ -185,3 +185,15 @@ def test_hole_alle_kaputte_quelle_blockiert_nicht(monkeypatch):
     assert r[0].fehler == "Fehler beim Auslesen"          # kurz für die App
     assert r[0].details == "RuntimeError: Seite weg"     # ganze Meldung unter "Infos"
     assert r[1].fehler == ""
+
+
+def test_iso_ergaenzen_jahreswechsel_rueckwaerts():
+    # Woche ab Mo 1.1.2029: ein «29. Dez» in der Karte gehört ins Vorjahr (bisher 2029-12-29, Gericht verschwand)
+    tage = [bm.Tag("Montag", "29. Dez")]
+    bm.iso_ergaenzen(tage, dt.date(2029, 1, 1))
+    assert tage[0].iso_datum == "2028-12-29"
+
+
+def test_montag_von():
+    assert bm.montag_von(dt.date(2026, 4, 7)) == dt.date(2026, 4, 6)    # Di nach Ostermontag
+    assert bm.montag_von(dt.date(2026, 4, 6)) == dt.date(2026, 4, 6)

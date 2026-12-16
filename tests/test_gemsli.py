@@ -193,3 +193,13 @@ def test_lade_gemsli_ohne_bild(monkeypatch):
     monkeypatch.setattr(quellen, "_gemsli_bilder", lambda: ())
     r = quellen.lade_gemsli(MONTAG)
     assert r.fehler == "Kein Menübild gefunden"
+
+
+def test_gemsli_ohne_lesbares_datum_passt_zu_keiner_woche():
+    # kein einziges Datum passt zum Wochentag (z. B. Vorwochen-Bild, Zahlen als Buchstaben gelesen):
+    # die Tage fallen auf die gesuchte Woche, dürfen aber nicht als aktuelles Menü gelten
+    text = "Mo ii. Dezember Siedwurst\nFr. 16.50\nDi ıı. Dezember Fondue\nFr. 18.00\n"
+    e = quellen._gemsli_lesen(text, MONTAG)
+    assert len(e) == 2 and not e.sicher
+    assert not quellen._passt_zur_woche(e, MONTAG)
+    assert quellen._passt_zur_woche(quellen._gemsli_lesen(OCR_TEXT, MONTAG), MONTAG)

@@ -283,14 +283,19 @@ def _preis_norm(p: str) -> str:
     return "CHF " + p
 
 
+def montag_von(d: dt.date) -> dt.date:
+    return d - dt.timedelta(days=d.weekday())
+
+
 def iso_ergaenzen(tage: list[Tag], wochenstart: dt.date | None):
+    """wochenstart = Montag der Woche (Tage ohne lesbares Datum: Montag + Wochentag)."""
     for t in tage:
         m = re.match(r"(\d{1,2})\.?\s*([A-Za-zäÄ]{3})", t.datum)
         if m and m.group(2).lower()[:3] in MONATE:
             jahr = wochenstart.year if wochenstart else dt.date.today().year
             monat = MONATE[m.group(2).lower()[:3]]
-            if wochenstart and wochenstart.month == 12 and monat == 1:
-                jahr += 1
+            if wochenstart:   # Woche über den Jahreswechsel, in beide Richtungen
+                jahr += (wochenstart.month == 12 and monat == 1) - (wochenstart.month == 1 and monat == 12)
             try:
                 t.iso_datum = dt.date(jahr, monat, int(m.group(1))).isoformat()
                 continue
@@ -347,7 +352,7 @@ def main(argv=None):
                 print(f"--- Seite {i} ---\n{p.extract_text(layout=True) or ''}")
         return
     tage, wochenhit = parse_pdf_mit_wochenhit(daten)
-    iso_ergaenzen(tage, karte.datum)
+    iso_ergaenzen(tage, montag_von(karte.datum) if karte.datum else None)
     print(als_text(karte.titel, tage, wochenhit))
 
 
