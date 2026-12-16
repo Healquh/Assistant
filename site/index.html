@@ -168,6 +168,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .licht.an{color:var(--ink)}.licht.an svg{background:var(--lf,#ffcf7a);border-color:var(--lf,#ffcf7a);color:#1f2421;box-shadow:0 0 9px var(--lf,#ffcf7a)}
 .licht.fehlt{opacity:.45}
 .lichtfenster{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);width:min(92vw,380px);padding:16px}
+.halarm{border:2px solid var(--warn)}.halarm .hstat.an{background:var(--warn);color:#fff}
 .hgast{white-space:nowrap;padding:12px 6px;font-size:14.5px}
 .hqr{flex:0 0 auto!important;display:grid;place-items:center;padding:0 12px}
 .qrfeld{background:#fff;border-radius:14px;padding:14px;margin-top:8px}.qrfeld svg{display:block;width:100%;height:auto}
@@ -785,6 +786,7 @@ async function homeLaden(el) {
   const tvAn = tv && tv.state === "on";
   const knopf = (id, text, haupt) => `<button class="hk ${haupt ? "gross" : "zweit"}" data-skript="${id}" ${haBusy ? "disabled" : ""}>${haBusy === id ? "Läuft …" : text}</button>`;
   el.innerHTML = `
+    ${alarmHtml(s)}
     <div class="card hgeraet"><div class="ch"><h2>📺 Fernseher</h2><span class="hstat ${tvAn ? "an" : ""}">${tv ? (tvAn ? "an" : "aus") : "unbekannt"}</span></div>
       <div class="hknoepfe">${knopf("plex_starten", "▶ Plex starten", true)}${knopf("tv_ausschalten", "Ausschalten", false)}</div></div>
     <div class="card hgeraet"><div class="ch"><h2>🖥️ PC</h2><span class="hstat ${pc && pc.state === "on" ? "an" : ""}">${pc ? (pc.state === "on" ? "läuft" : "aus") : "unbekannt"}</span></div></div>
@@ -795,6 +797,7 @@ async function homeLaden(el) {
     <p class="muted" style="margin:4px 4px 0">Stand ${hhmm(new Date())} · aktualisiert alle 10 Sekunden</p>` + homeFuss();
   lichtKnoepfe(el, s);
   gaesteKnoepfe(el);
+  alarmKnopf(el);
   if ($("piKarte")) $("piKarte").onclick = () => { homeAnsicht = "pi"; stopTimer(); renderHome(el); scrollTo(0, 0); };
   el.querySelectorAll("[data-raum]").forEach(b => b.onclick = () => { homeAnsicht = "klima:" + b.dataset.raum; stopTimer(); renderHome(el); scrollTo(0, 0); });
   el.querySelectorAll("[data-skript]").forEach(b => b.onclick = async () => {
@@ -849,6 +852,27 @@ function gaesteKnoepfe(el) {
     } catch (e) { alert("Gästemodus konnte nicht geändert werden."); }
     if (istAktiv("home")) homeLaden(el);
   });
+}
+
+/* ---- Alarmmodus nach e-Alarm: nur sichtbar, solange er läuft ----
+   Beim Weggehen schaltet der Pi dann alles aus (mit Gästen: zurück auf den Stand vor dem Alarm).
+   «Alarmmodus beenden» (Fehlalarm, ich bleibe zuhause): Skript stellt die Lichter zurück und beendet den Modus. */
+const HA_ALARM = "input_boolean.alarm_unterwegs";
+function alarmHtml(s) {
+  const a = s[HA_ALARM];
+  if (!a || a.state !== "on") return "";
+  return `<div class="card hgeraet halarm"><div class="ch"><h2>🚨 Alarmmodus</h2><span class="hstat an">seit ${hhmm(new Date(a.last_changed))}</span></div>
+    <p class="muted" style="margin:0 0 10px">Wenn du gehst, schaltet alles aus. Fehlalarm oder bleibst du zuhause? Dann beenden – die Lichter gehen zurück auf den Stand vor dem Alarm.</p>
+    <div class="hknoepfe"><button class="hk gross" id="alarmEnde">Alarmmodus beenden</button></div></div>`;
+}
+function alarmKnopf(el) {
+  const b = $("alarmEnde"); if (!b) return;
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = "Läuft …";
+    try { await haApi("services/script/turn_on", { entity_id: "script.alarm_beenden" }); }
+    catch (e) { alert("Alarmmodus konnte nicht beendet werden."); }
+    setTimeout(() => { if (istAktiv("home")) homeLaden(el); }, 1500);
+  };
 }
 
 // Grosser QR-Code zum Scannen für Gäste (schwarz auf weiss, auch im dunklen Design gut lesbar)
