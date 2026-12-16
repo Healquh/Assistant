@@ -788,10 +788,10 @@ async function homeLaden(el) {
     <div class="card hgeraet"><div class="ch"><h2>📺 Fernseher</h2><span class="hstat ${tvAn ? "an" : ""}">${tv ? (tvAn ? "an" : "aus") : "unbekannt"}</span></div>
       <div class="hknoepfe">${knopf("plex_starten", "▶ Plex starten", true)}${knopf("tv_ausschalten", "Ausschalten", false)}</div></div>
     <div class="card hgeraet"><div class="ch"><h2>🖥️ PC</h2><span class="hstat ${pc && pc.state === "on" ? "an" : ""}">${pc ? (pc.state === "on" ? "läuft" : "aus") : "unbekannt"}</span></div></div>
-    ${gaesteHtml(s)}
     ${klimaHtml(klima)}
     ${lichtHtml(s)}
     ${piHtml(s)}
+    ${gaesteHtml(s)}
     <p class="muted" style="margin:4px 4px 0">Stand ${hhmm(new Date())} · aktualisiert alle 10 Sekunden</p>` + homeFuss();
   lichtKnoepfe(el, s);
   gaesteKnoepfe(el);
