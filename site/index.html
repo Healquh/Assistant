@@ -29,6 +29,7 @@ nav.tabs button{flex:1;border:0;background:none;color:var(--mut);font:inherit;fo
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button.on{color:var(--ink);font-weight:600}
 .chips{display:flex;gap:8px;margin:2px 0 12px;overflow-x:auto}
+.zrleiste{margin:0;gap:6px}.zrleiste .chip{padding:6px 9px;font-size:13.5px}.zrleiste .zurueck{margin-left:auto;flex:none}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;white-space:nowrap}
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
@@ -1353,18 +1354,21 @@ function klimaStatistik(ids, zr) {
                 end_time: new Date(ende).toISOString(), statistic_ids: ids, period: zr.periode, types: ["mean", "min", "max"] });
 }
 
+// Zeitraum-Auswahl und «Zurück» bleiben beim Scrollen oben unter dem Header stehen
+const zeitraumLeiste = zr => `<div class="stick"><div class="chips zrleiste">${KLIMA_ZEITRAUM.map(z =>
+  `<button class="chip ${z.id === zr.id ? "on" : ""}" data-zr="${z.id}">${z.name}</button>`).join("")}<button class="chip zurueck" id="kZurueck">← Zurück</button></div></div>`;
+
 async function homeKlima(el, raum) {
   if (istAktiv("home")) $("subtitle").textContent = "Raumklima · " + raum;
   const zr = KLIMA_ZEITRAUM.find(z => z.id === klimaWahl.zeitraum);
   const alle = raumNamen(), raeume = [raum, ...klimaWahl.vergleich.filter(r => r !== raum && alle.includes(r))].slice(0, 3);
   const sensor = (r, art) => klimaListe.find(x => x.raum === r && x.art === art);
   const ids = raeume.flatMap(r => ["temperature", "humidity"].map(a => sensor(r, a)).filter(Boolean).map(x => x.id));
-  el.innerHTML = `<div class="chips">${KLIMA_ZEITRAUM.map(z => `<button class="chip ${z.id === zr.id ? "on" : ""}" data-zr="${z.id}">${z.name}</button>`).join("")}</div>
+  el.innerHTML = `${zeitraumLeiste(zr)}
     ${alle.length > 1 ? `<div class="vergleich"><span class="muted">Vergleichen:</span>${alle.filter(r => r !== raum).map(r =>
       `<button class="chip ${raeume.includes(r) ? "on" : ""}" data-vgl="${esc(r)}"><i style="background:${raumFarbe(r)}"></i>${esc(r)}</button>`).join("")}</div>` : ""}
-    <div id="klimaKurven"><p class="muted">Lade Verlauf …</p></div>
-    <p class="muted" style="margin:10px 4px 0"><a href="#" id="kZurueck" style="color:inherit">← Zurück zur Übersicht</a></p>`;
-  $("kZurueck").onclick = e => { e.preventDefault(); homeAnsicht = "start"; renderHome(el); };
+    <div id="klimaKurven"><p class="muted">Lade Verlauf …</p></div>`;
+  $("kZurueck").onclick = () => { homeAnsicht = "start"; renderHome(el); scrollTo(0, 0); };
   el.querySelectorAll("[data-zr]").forEach(b => b.onclick = () => { klimaWahl.zeitraum = b.dataset.zr; homeKlima(el, raum); });
   el.querySelectorAll("[data-vgl]").forEach(b => b.onclick = () => {
     const r = b.dataset.vgl, v = klimaWahl.vergleich;
@@ -1419,7 +1423,7 @@ const PI_LAUFZEIT = PI_SM + "betriebszeit";
 let piStates = {}, piZeitraum = "24h";
 const piZahl = v => (Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10).toLocaleString("de-CH");
 const piWert = (r, s = piStates) => { const v = s[r.id] && parseFloat(s[r.id].state); return isNaN(v) ? null : v * (r.faktor || 1); };
-const piText = (w, s) => w.reihen.length > 1
+const piText = (w, s) => !w.reihen.some(r => piWert(r, s) != null) ? "–" : w.reihen.length > 1
   ? w.reihen.map(r => piWert(r, s) == null ? "" : `${r.name.slice(0, 1)}${piZahl(piWert(r, s))}`).join(" ")
   : (piWert(w.reihen[0], s) == null ? "–" : `${piZahl(piWert(w.reihen[0], s))} ${w.einheit}`);
 // Laufzeit seit dem letzten Start des Pi, z. B. «3 T 1 Std.»
@@ -1442,11 +1446,10 @@ async function homePi(el) {
   if (istAktiv("home")) $("subtitle").textContent = "Raspberry Pi";
   const zr = KLIMA_ZEITRAUM.find(z => z.id === piZeitraum);
   const lz = piLaufzeit(piStates);
-  el.innerHTML = `<div class="chips">${KLIMA_ZEITRAUM.map(z => `<button class="chip ${z.id === zr.id ? "on" : ""}" data-zr="${z.id}">${z.name}</button>`).join("")}</div>
+  el.innerHTML = `${zeitraumLeiste(zr)}
     ${lz ? `<p class="muted" style="margin:0 4px 10px">Läuft seit ${esc(lz)} ohne Neustart.</p>` : ""}
-    <div id="piKurven"><p class="muted">Lade Verlauf …</p></div>
-    <p class="muted" style="margin:10px 4px 0"><a href="#" id="pZurueck" style="color:inherit">← Zurück zur Übersicht</a></p>`;
-  $("pZurueck").onclick = e => { e.preventDefault(); homeAnsicht = "start"; renderHome(el); };
+    <div id="piKurven"><p class="muted">Lade Verlauf …</p></div>`;
+  $("kZurueck").onclick = () => { homeAnsicht = "start"; renderHome(el); scrollTo(0, 0); };
   el.querySelectorAll("[data-zr]").forEach(b => b.onclick = () => { piZeitraum = b.dataset.zr; homePi(el); });
   let daten; const lauf = ++kurvenLauf;
   try { daten = await klimaStatistik(PI_WERTE.flatMap(w => w.reihen.map(r => r.id)), zr); }
@@ -1459,7 +1462,7 @@ async function homePi(el) {
     const werte = w.reihen.flatMap(r => punkte(r).flatMap(p => [p.min ?? p.mean, p.max ?? p.mean])).filter(v => v != null);
     const legende = w.legende ? `<p class="muted kmm klegende">${w.reihen.map(r =>
       `<span><i style="background:${r.farbe || "var(--serie-1)"}"></i>${esc(r.name)}</span>`).join("")}</p>` : "";
-    return `<div class="card kurve"><div class="ch"><h2>${w.titel}</h2><span class="jetzt">${esc(piText(w, piStates))}${w.reihen.length > 1 ? " " + w.einheit : ""}</span></div>
+    return `<div class="card kurve"><div class="ch"><h2>${w.titel}</h2><span class="jetzt">${esc(piText(w, piStates))}${w.reihen.length > 1 && piText(w, piStates) !== "–" ? " " + w.einheit : ""}</span></div>
       ${werte.length ? `<p class="muted kmm">Tief ${piZahl(Math.min(...werte))} · Hoch ${piZahl(Math.max(...werte))} ${w.einheit}</p>` : ""}
       ${legende}<div class="kgrafik" data-pi="${i}"></div></div>`;
   }).join("");
