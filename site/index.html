@@ -338,7 +338,8 @@ function zeige(id) {
   masse();                       // Header-Höhe für fixierte Bereiche (Menüs, ÖV)
 }
 $("tabs").innerHTML = MODULE.map(m => `<button data-id="${m.id}">${ICONS[m.id] || ""}${esc(m.tab)}</button>`).join("");
-$("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) zeige(b.dataset.id); });
+// Erneut auf «Home» tippen: zurück zur Übersicht (aus Verlauf oder Einstellungen). Rückkehr in die App behält die Ansicht.
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.id === "home") homeAnsicht = "start"; zeige(b.dataset.id); });
 document.addEventListener("click", e => { const a = e.target.closest("[data-goto]"); if (a) { e.preventDefault(); zeige(a.dataset.goto); } });
 
 let timer = null;
