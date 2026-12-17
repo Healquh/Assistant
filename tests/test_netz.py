@@ -47,18 +47,19 @@ def test_dns_aussetzer_wird_wiederholt(monkeypatch, ohne_pausen):
 def test_serverfehler_wird_wiederholt(monkeypatch, ohne_pausen):
     _folge(monkeypatch, _Antwort(503), requests.Timeout(), _Antwort(text="da"))
     assert netz.hole("https://example.org").text == "da"
-    assert ohne_pausen == list(netz.PAUSEN)
+    assert ohne_pausen == list(netz.PAUSEN[:2])
 
 
-def test_nach_drei_versuchen_kommt_der_fehler(monkeypatch, ohne_pausen):
-    aufrufe = _folge(monkeypatch, *[requests.ConnectionError("weg")] * 3)
+def test_nach_allen_versuchen_kommt_der_fehler(monkeypatch, ohne_pausen):
+    n = len(netz.PAUSEN) + 1
+    aufrufe = _folge(monkeypatch, *[requests.ConnectionError("weg")] * n)
     with pytest.raises(requests.ConnectionError):
         netz.hole("https://example.org")
-    assert len(aufrufe) == 3
+    assert len(aufrufe) == n and ohne_pausen == list(netz.PAUSEN)
 
 
 def test_letzte_5xx_antwort_wird_zurueckgegeben(monkeypatch, ohne_pausen):
-    _folge(monkeypatch, _Antwort(500), _Antwort(500), _Antwort(502))
+    _folge(monkeypatch, *[_Antwort(500)] * len(netz.PAUSEN), _Antwort(502))
     assert netz.hole("https://example.org").status_code == 502
 
 

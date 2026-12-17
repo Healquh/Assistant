@@ -2,7 +2,7 @@
 Webseiten laden mit automatischen Neuversuchen.
 
 Kurze Netzaussetzer (z. B. Namensauflösung/DNS im GitHub-Runner, Zeitüberschreitung, Serverfehler 5xx)
-sollen nicht gleich zu einer Fehlermeldung in der App führen: bis zu 3 Versuche mit Pausen dazwischen.
+sollen nicht gleich zu einer Fehlermeldung in der App führen: bis zu 4 Versuche mit wachsenden Pausen (gut 1½ Minuten insgesamt).
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import time
 
 import requests
 
-PAUSEN = (5, 15)          # Sekunden vor dem 2. und 3. Versuch
+PAUSEN = (5, 20, 60)      # Sekunden vor dem 2., 3. und 4. Versuch (Webserver wie Gemsli sind für GitHub zeitweise kurz weg)
 _WIEDERHOLBAR = (requests.ConnectionError, requests.Timeout)
 
 
