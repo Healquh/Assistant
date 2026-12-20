@@ -189,6 +189,7 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .regler::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #1f2421}
 .hfeld .hellregler{background:linear-gradient(90deg,#3b3a36,#ffd58a)}
 .kelvin{margin-top:6px;background:linear-gradient(90deg,#ffa848,#fff1dc 55%,#d8e6ff)}
+#hbatt{margin-left:auto;margin-right:-4px;border:0;border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700;color:#fff;background:var(--info);white-space:nowrap}#hbatt.rot{background:var(--warn)}#hbatt[hidden]{display:none}
 #hzahn{background:none;border:0;padding:4px;color:var(--mut);display:flex}#hzahn[hidden]{display:none}#hzahn svg{width:24px;height:24px}#hzahn.on{color:var(--ink)}
 .einst{padding:12px 0;border-top:1px solid var(--line)}.einst:first-of-type{border-top:0}
 .einst p{margin:6px 0 0}.einst.gespeichert .wert{color:#1f7a3a}
@@ -315,7 +316,7 @@ const ICONS = {
 
 const MODULE = [
   { id: "heute", titel: "Heute",        tab: "Heute", render: renderHeute, verlassen: stopTimer },
-  { id: "home",  titel: "Home",         tab: "Home",  render: renderHome,  verlassen: () => { stopTimer(); homeAnsicht = "start"; if ($("hzahn")) $("hzahn").hidden = true; } },
+  { id: "home",  titel: "Home",         tab: "Home",  render: renderHome,  verlassen: () => { stopTimer(); homeAnsicht = "start"; if ($("hzahn")) $("hzahn").hidden = true; if ($("hbatt")) $("hbatt").hidden = true; } },
   { id: "menus", titel: "Mittagsmenüs", tab: "Menüs", render: renderMenus },
   { id: "oev",   titel: "Abfahrten",    tab: "ÖV",    render: renderOev,   verlassen: () => { stopTimer(); oevLauf++; } },
   { id: "wetter", titel: "Wetter",      tab: "Wetter", render: renderWetter },
@@ -728,16 +729,36 @@ const KLIMA_REIHENFOLGE = ["Wohnzimmer", "Bad"];
 // Batterie der Zigbee-Geräte (Sensoren, Melder) – das Handy und andere Integrationen bleiben aussen vor
 const HA_BATTERIE = `{{ integration_entities('zha') | select('match', 'sensor.') | select('is_state_attr', 'device_class', 'battery') | list | tojson }}`;
 const BATT_INFO = 10, BATT_WARNUNG = 5;   // bis 10 %: orange Info, bis 5 %: rote Warnung
-function batterieHtml(s) {
-  const tief = homeBatterieIds.map(id => s[id]).filter(x => x && !isNaN(parseFloat(x.state)) && parseFloat(x.state) <= BATT_INFO)
+let battOffen = false;   // Kopfzeilen-Knopf angetippt: Liste der schwachen Batterien zeigen
+function batterieTief(s) {
+  return homeBatterieIds.map(id => s[id]).filter(x => x && !isNaN(parseFloat(x.state)) && parseFloat(x.state) <= BATT_INFO)
     .map(x => ({ wert: Math.round(parseFloat(x.state)),
                  name: (x.attributes.friendly_name || x.entity_id).replace(/\s*Batterie$/i, "").trim() }))
     .sort((a, b) => a.wert - b.wert);
-  if (!tief.length) return "";
+}
+function batterieHtml(s) {
+  const tief = batterieTief(s);
+  if (!battOffen || !tief.length) return "";
   const rot = tief[0].wert <= BATT_WARNUNG;
   return `<div class="card hgeraet hbatt ${rot ? "rot" : ""}"><div class="ch"><h2>🔋 Batterie</h2><span class="hstat">${rot ? "Warnung" : "Info"}</span></div>
     ${tief.map(t => `<div class="bzeile ${t.wert <= BATT_WARNUNG ? "rot" : ""}"><b>${esc(t.name)}</b><span>${t.wert} %</span></div>`).join("")}
     <p class="muted" style="margin:8px 0 0">${rot ? "Batterie jetzt wechseln – sonst fällt das Gerät bald aus." : "Batterie bald wechseln."}</p></div>`;
+}
+// Kleiner Knopf links vom Zahnrad, nur wenn eine Batterie schwach ist; Antippen öffnet/schliesst die Liste
+function battKnopf(el, tief) {
+  let b = $("hbatt");
+  if (!b) {
+    b = document.createElement("button"); b.id = "hbatt";
+    const z = $("hzahn"); z ? z.before(b) : document.querySelector("header .top").appendChild(b);
+  }
+  b.hidden = !tief.length || !istAktiv("home");
+  if (b.hidden) return;
+  const rot = tief[0].wert <= BATT_WARNUNG;
+  b.className = rot ? "rot" : "";
+  b.textContent = `🔋 ${tief[0].wert} %`;
+  b.setAttribute("aria-label", `Batterie schwach: ${tief.length} Gerät${tief.length > 1 ? "e" : ""}`);
+  b.setAttribute("aria-expanded", battOffen);
+  b.onclick = () => { battOffen = !battOffen; homeZeichnen(el); if (battOffen) scrollTo(0, 0); };
 }
 // Raumklima: je Raum eine Spalte – Name, darunter Temperatur und Feuchtigkeit
 function klimaHtml(liste) {
@@ -773,6 +794,7 @@ function renderHome(el) {
   stopTimer(); homeLauf++; kurvenLauf++;
   if (istAktiv("home")) $("subtitle").textContent = "Home Assistant";
   zahnrad(el, !!haZugang() && istAktiv("home"));
+  if ($("hbatt")) $("hbatt").hidden = true;   // erscheint wieder, sobald die Startansicht gezeichnet ist
   if (!haZugang()) return homeEinrichten(el);
   if (homeAnsicht === "einstellungen") return homeEinstellungen(el);
   if (homeAnsicht.startsWith("klima:")) return homeKlima(el, homeAnsicht.slice(6));
@@ -908,6 +930,7 @@ function homeZeichnen(el) {
     const live = !!(haLive && haLive.ok);
     $("subtitle").innerHTML = `Home Assistant <span class="hlive ${live ? "an" : ""}"><i></i>${live ? "Live" : "Stand " + hhmm(new Date())}</span>`;
   }
+  battKnopf(el, batterieTief(s));
   lichtKnoepfe(el, s);
   gaesteKnoepfe(el);
   alarmKnopf(el);
