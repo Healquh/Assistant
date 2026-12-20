@@ -170,6 +170,8 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .licht.fehlt{opacity:.45}
 .lichtfenster{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);width:min(92vw,380px);padding:16px}
 .halarm{border:2px solid var(--warn)}.halarm .hstat.an{background:var(--warn);color:#fff}
+.hbatt{border:2px solid var(--info)}.hbatt.rot{border-color:var(--warn)}.hbatt .hstat{background:var(--info);color:#fff}.hbatt.rot .hstat{background:var(--warn)}
+.bzeile{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.bzeile span{font-weight:700;color:var(--info);white-space:nowrap}.bzeile.rot span{color:var(--warn)}
 .hgast{white-space:nowrap;padding:12px 6px;font-size:14.5px}
 .hqr{flex:0 0 auto!important;display:grid;place-items:center;padding:0 12px}
 .qrfeld{background:#fff;border-radius:14px;padding:14px;margin-top:8px}.qrfeld svg{display:block;width:100%;height:auto}
@@ -203,10 +205,10 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .farbkreis i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgb(0 0 0/.4);left:50%;top:50%;pointer-events:none}
 .licht.wartet svg{border:2px dashed var(--ink)}
 /* Raumklima-Verlauf – Raumfarben aus der geprüften Palette (hell/dunkel je eigene Stufe) */
-:root{--serie-1:#257de0;--serie-2:#f47230;--serie-3:#00b894;--ok:#1f9d55}
+:root{--serie-1:#257de0;--serie-2:#f47230;--serie-3:#00b894;--ok:#1f9d55;--info:#c26a00}
 .hlive{margin-left:8px;white-space:nowrap}.hlive i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:5px;vertical-align:1px}
 .hlive.an i{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}
-@media (prefers-color-scheme:dark){:root{--serie-1:#338ced;--serie-2:#e76624;--serie-3:#00a888;--ok:#3fb96f}}
+@media (prefers-color-scheme:dark){:root{--serie-1:#338ced;--serie-2:#e76624;--serie-3:#00a888;--ok:#3fb96f;--info:#f0a030}}
 .agtop{margin:0;padding-left:22px}.agtop li{padding:3px 0}.agtop li span{word-break:break-all}.agtop li b{float:right;margin-left:10px;font-weight:600}
 .hpi{display:block;width:100%;text-align:left;font:inherit;color:inherit}.hpi .hklima{grid-template-columns:repeat(3,1fr)}.klegende span{display:inline-flex;align-items:center;gap:5px;margin-right:12px}.klegende i{width:10px;height:10px;border-radius:3px;display:inline-block}.hpi .hklima div div{font-size:17px}
 .hraum{font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0}
@@ -723,6 +725,20 @@ const HA_KLIMA = `{% set ns = namespace(l=[]) %}{% for s in states.sensor
   {% set ns.l = ns.l + [{'id': s.entity_id, 'raum': area_name(s.entity_id), 'art': s.attributes.device_class,
     'wert': s.state | float, 'einheit': s.attributes.unit_of_measurement or ''}] %}{% endfor %}{{ ns.l | tojson }}`;
 const KLIMA_REIHENFOLGE = ["Wohnzimmer", "Bad"];
+// Batterie der Zigbee-Geräte (Sensoren, Melder) – das Handy und andere Integrationen bleiben aussen vor
+const HA_BATTERIE = `{{ integration_entities('zha') | select('match', 'sensor.') | select('is_state_attr', 'device_class', 'battery') | list | tojson }}`;
+const BATT_INFO = 10, BATT_WARNUNG = 5;   // bis 10 %: orange Info, bis 5 %: rote Warnung
+function batterieHtml(s) {
+  const tief = homeBatterieIds.map(id => s[id]).filter(x => x && !isNaN(parseFloat(x.state)) && parseFloat(x.state) <= BATT_INFO)
+    .map(x => ({ wert: Math.round(parseFloat(x.state)),
+                 name: (x.attributes.friendly_name || x.entity_id).replace(/\s*Batterie$/i, "").trim() }))
+    .sort((a, b) => a.wert - b.wert);
+  if (!tief.length) return "";
+  const rot = tief[0].wert <= BATT_WARNUNG;
+  return `<div class="card hgeraet hbatt ${rot ? "rot" : ""}"><div class="ch"><h2>🔋 Batterie</h2><span class="hstat">${rot ? "Warnung" : "Info"}</span></div>
+    ${tief.map(t => `<div class="bzeile ${t.wert <= BATT_WARNUNG ? "rot" : ""}"><b>${esc(t.name)}</b><span>${t.wert} %</span></div>`).join("")}
+    <p class="muted" style="margin:8px 0 0">${rot ? "Batterie jetzt wechseln – sonst fällt das Gerät bald aus." : "Batterie bald wechseln."}</p></div>`;
+}
 // Raumklima: je Raum eine Spalte – Name, darunter Temperatur und Feuchtigkeit
 function klimaHtml(liste) {
   if (!Array.isArray(liste) || !liste.length) return "";
@@ -775,7 +791,7 @@ function renderHome(el) {
 /* ---- Live-Verbindung: Home Assistant meldet jede Zustandsänderung sofort (WebSocket) ----
    Spart gegenüber der 10-Sekunden-Abfrage Daten und Akku; bricht sie ab, wird mit Pausen neu verbunden. */
 let haLive = null, liveVersuch = 0, liveWieder = 0;
-let homeStates = null, homeKlimaDaten = [], homeVollStand = 0, homeZeichnenT = 0;
+let homeStates = null, homeKlimaDaten = [], homeBatterieIds = [], homeVollStand = 0, homeZeichnenT = 0;
 function liveStop() {
   clearTimeout(liveWieder); clearTimeout(homeZeichnenT);
   if (haLive) { haLive.zu = true; try { haLive.ws.close(); } catch (e) {} haLive = null; }
@@ -846,8 +862,9 @@ const TAILSCALE_OEFFNEN = "intent://#Intent;action=android.intent.action.MAIN;ca
 async function homeLaden(el) {
   if (!haZugang()) return;                     // Verbindung inzwischen entfernt (späte Timer)
   const lauf = ++homeLauf;
-  let st, klima;
-  try { [st, klima] = await Promise.all([haApi("states"), haApi("template", { template: HA_KLIMA }).catch(() => [])]); }   // Raumklima ist Zusatz: Fehler dort blockiert den Rest nicht
+  let st, klima, batt;
+  try { [st, klima, batt] = await Promise.all([haApi("states"), haApi("template", { template: HA_KLIMA }).catch(() => []),
+                                              haApi("template", { template: HA_BATTERIE }).catch(() => null)]); }   // Raumklima ist Zusatz: Fehler dort blockiert den Rest nicht
   catch (e) {
     if (!istAktiv("home") || lauf !== homeLauf || homeAnsicht !== "start") return;
     el.innerHTML = `<div class="card"><p class="err">${e.message === "token"
@@ -862,6 +879,7 @@ async function homeLaden(el) {
   if (!istAktiv("home") || lauf !== homeLauf || homeAnsicht !== "start") return;
   homeStates = Object.fromEntries(st.map(x => [x.entity_id, x]));
   if (Array.isArray(klima) && klima.length) homeKlimaDaten = klima;
+  if (Array.isArray(batt)) homeBatterieIds = batt;
   homeVollStand = Date.now();
   homeZeichnen(el);
 }
@@ -875,6 +893,7 @@ function homeZeichnen(el) {
   const knopf = (id, text, haupt) => `<button class="hk ${haupt ? "gross" : "zweit"}" data-skript="${id}" ${haBusy ? "disabled" : ""}>${haBusy === id ? "Läuft …" : text}</button>`;
   morph(el, `
     ${alarmHtml(s)}
+    ${batterieHtml(s)}
     <div class="card hgeraet"><div class="ch"><h2>📺 Fernseher</h2><span class="hstat ${tvAn ? "an" : ""}">${tv ? (tvAn ? "an" : "aus") : "unbekannt"}</span></div>
       <div class="hknoepfe">${knopf("plex_starten", "▶ Plex starten", true)}${knopf("tv_ausschalten", "Ausschalten", false)}</div></div>
     <div class="card hgeraet"><div class="ch"><h2>🖥️ PC</h2><span class="hstat ${pc && pc.state === "on" ? "an" : ""}">${pc ? (pc.state === "on" ? "läuft" : "aus") : "unbekannt"}</span></div></div>
