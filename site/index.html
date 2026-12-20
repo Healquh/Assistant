@@ -1160,7 +1160,7 @@ async function lichtEinstellen(el, id, st) {
   d.innerHTML = `<div class="ch"><h2>💡 ${esc(l ? l.name : id)}</h2><button class="zu" aria-label="Schliessen">✕</button></div>
     ${dimmbar ? `<label class="hfeld">Helligkeit <span id="lhWert">${hell} %</span><input id="lhell" class="regler hellregler" type="range" min="1" max="100" value="${hell}"></label>` : ""}
     ${weiss ? `<div class="hfeld">Weiss</div><div class="weissreihe"><button class="farbwahl weissknopf" data-wahl="weiss" aria-label="Weiss"></button>
-      <div class="kelvinfeld"><input id="lkelvin" class="regler kelvin" type="range" min="${kMin}" max="${kMax}" step="50" value="${Math.min(kMax, Math.max(kMin, kelvin))}">
+      <div class="kelvinfeld"><input id="lkelvin" class="regler kelvin" type="range" min="${Math.floor(kMin / 50) * 50}" max="${Math.ceil(kMax / 50) * 50}" step="50" data-kmin="${kMin}" data-kmax="${kMax}" value="${Math.min(kMax, Math.max(kMin, kelvin))}">
       <div class="muted kelvintext"><span>warm</span><span>kalt</span></div></div></div>` : ""}
     ${farbe ? `<div class="hfeld">Farbe</div><div class="farben">${LICHT_FARBEN.map(([n, hs], i) =>
         `<button class="farbwahl" data-wahl="f${i}" data-hs="${hs}" style="--c:hsl(${hs[0]} ${hs[1]}% 55%)" aria-label="${n}"></button>`).join("")}
@@ -1204,8 +1204,10 @@ async function lichtEinstellen(el, id, st) {
   // Weiss: Knopf nimmt den Regler-Wert, der Regler stellt warm–kalt
   const k = $d("#lkelvin");
   if (k) {
-    $d("[data-wahl=weiss]").onclick = () => { markiere("weiss", kelvinZuHex(+k.value)); senden("turn_on", { color_temp_kelvin: +k.value }); };
-    k.oninput = () => { markiere("weiss", kelvinZuHex(+k.value)); knoepfeAnpassen(); spaeter("farbe", () => senden("turn_on", { color_temp_kelvin: +k.value })); };
+    // Regler läuft in 50er-Schritten über den aufgerundeten Bereich, gesendet wird nur, was die Lampe kann
+    const kWert = () => Math.min(+k.dataset.kmax, Math.max(+k.dataset.kmin, +k.value));
+    $d("[data-wahl=weiss]").onclick = () => { markiere("weiss", kelvinZuHex(kWert())); senden("turn_on", { color_temp_kelvin: kWert() }); };
+    k.oninput = () => { markiere("weiss", kelvinZuHex(kWert())); knoepfeAnpassen(); spaeter("farbe", () => senden("turn_on", { color_temp_kelvin: kWert() })); };
   }
   knoepfeAnpassen();
   d.querySelectorAll("[data-hs]").forEach(b => b.onclick = () => {
