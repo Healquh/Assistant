@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-20T13:46+01:00",
+ "aktualisiert": "2026-12-20T14:19+01:00",
  "wochen": [
   {
    "montag": "2026-12-14",
@@ -150,7 +150,7 @@
      ],
      "fehler": "",
      "details": "",
-     "stand": "2026-12-20T13:46+01:00"
+     "stand": "2026-12-20T14:19+01:00"
     },
     {
      "id": "gemsli",
@@ -337,7 +337,7 @@
      ],
      "fehler": "",
      "details": "",
-     "stand": "2026-12-20T13:46+01:00"
+     "stand": "2026-12-20T14:19+01:00"
     },
     {
      "id": "gemsli",
@@ -351,7 +351,7 @@
      "woche": [],
      "fehler": "Menübild konnte nicht automatisch gelesen werden – siehe Bild.",
      "details": "",
-     "stand": "2026-12-20T13:46+01:00"
+     "stand": "2026-12-20T14:19+01:00"
     }
    ]
   }
