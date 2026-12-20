@@ -32,6 +32,7 @@ nav.tabs button.on{color:var(--ink);font-weight:600}
 .zrleiste{margin:0;gap:6px}.zrleiste .chip{padding:6px 9px;font-size:13.5px}.zrleiste .zurueck{margin-left:auto;flex:none}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;white-space:nowrap}
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips.ankunft{flex-wrap:wrap;overflow:visible;margin-bottom:8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
 .day.today{border:2px solid var(--acc);box-shadow:0 6px 18px rgba(0,0,0,.08)}
 .day.past{opacity:.5}
@@ -1312,11 +1313,16 @@ async function lichtEinstellen(el, id, st) {
 const HA_VERZOEGERUNG = [
   { id: "input_number.licht_abwesend_nachlauf", titel: "Abwesenheit",
     text: "So lange darf dein Handy weg sein, bis alle Lichter und der Fernseher ausgehen.",
-    hinweis: "Wirkt, sobald die Home-Assistant-App auf dem Handy eingerichtet ist." },
+    hinweis: "Pausiert, solange der Gästemodus läuft." },
   { id: "input_number.licht_bad_nachlauf", titel: "Bad",
     text: "So lange bleibt das Licht nach der letzten Bewegung an.",
-    hinweis: "Wirkt, sobald der Bewegungsmelder eingebunden ist." },
+    hinweis: "Von 23 bis 6 Uhr geht es nur gedimmt an (15 %, warmweiss)." },
 ];
+// Einschaltlicht: welche Lichter beim Heimkommen (Handy wieder im WLAN, dunkel) angehen.
+// Gespeichert als Komma-Liste in input_text.licht_ankunft; leer = Vorgabe, «keine» = nichts. Bad schaltet der Bewegungsmelder.
+const HA_ANKUNFT = "input_text.licht_ankunft";
+const ANKUNFT_VORGABE = ["light.wohnbereich_spots", "light.kueche_spots"];
+const ankunftLichter = () => LICHT_PLAN.lichter.filter(l => !l.id.startsWith("light.bad_"));
 let homeAnsicht = "start";
 const ZAHNRAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 function zahnrad(el, zeigen) {
@@ -1334,8 +1340,13 @@ async function homeEinstellungen(el) {
   if (istAktiv("home")) $("subtitle").textContent = "Einstellungen";
   el.innerHTML = '<p class="muted">Lade Einstellungen …</p>';
   let werte;
-  try { werte = await Promise.all(HA_VERZOEGERUNG.map(v => haApi("states/" + v.id).catch(() => null))); }
+  let ankunft = null;
+  try { [werte, ankunft] = await Promise.all([Promise.all(HA_VERZOEGERUNG.map(v => haApi("states/" + v.id).catch(() => null))),
+                                              haApi("states/" + HA_ANKUNFT).catch(() => null)]); }
   catch (e) { werte = []; }
+  const roh = ankunft ? ankunft.state : "";
+  let gewaehlt = !roh || roh === "unknown" || roh === "unavailable" ? [...ANKUNFT_VORGABE]
+               : roh === "keine" ? [] : roh.split(",").map(x => x.trim()).filter(Boolean);
   if (!istAktiv("home") || homeAnsicht !== "einstellungen") return;
   el.innerHTML = `<div class="card"><h2 class="hh">⏱️ Ausschaltverzögerungen</h2>${HA_VERZOEGERUNG.map((v, i) => {
       const st = werte[i];
@@ -1346,8 +1357,28 @@ async function homeEinstellungen(el) {
           <span><b class="wert">${Math.round(parseFloat(st.state))}</b> min</span><button data-d="1" aria-label="mehr">+</button></div></div>
         <p class="muted">${esc(v.text)}<br><i>${esc(v.hinweis)}</i></p></div>`;
     }).join("")}</div>
+    <div class="card"><h2 class="hh">💡 Einschaltlicht</h2>
+      <p class="muted" style="margin:0 0 10px">Diese Lichter gehen an, wenn du nach Hause kommst (Handy wieder im WLAN) und es dunkel ist.</p>
+      ${ankunft ? `<div class="chips ankunft" id="ankunft">${ankunftLichter().map(l =>
+        `<button class="chip ${gewaehlt.includes(l.id) ? "on" : ""}" data-licht="${esc(l.id)}" aria-pressed="${gewaehlt.includes(l.id)}">${esc(l.name)}</button>`).join("")}</div>
+      <p class="muted" id="ankunftText" style="margin:0"></p>`
+      : `<p class="err">Einstellung in Home Assistant nicht gefunden.</p>`}</div>
     <p class="muted" style="margin:4px 4px 0"><a href="#" id="hZurueck" style="color:inherit">← Zurück zur Übersicht</a></p>`;
   $("hZurueck").onclick = e => { e.preventDefault(); homeAnsicht = "start"; renderHome(el); };
+  if ($("ankunft")) {
+    const text = () => { $("ankunftText").textContent = gewaehlt.length ? "" : "Keine Lichter gewählt – beim Heimkommen geht nichts an."; };
+    text();
+    let t = null;
+    $("ankunft").querySelectorAll("[data-licht]").forEach(b => b.onclick = () => {
+      const id = b.dataset.licht, an = !gewaehlt.includes(id);
+      gewaehlt = an ? [...gewaehlt, id] : gewaehlt.filter(x => x !== id);
+      b.classList.toggle("on", an); b.setAttribute("aria-pressed", an); text();
+      clearTimeout(t);   // erst speichern, wenn nicht mehr weiter getippt wird
+      t = setTimeout(() => haApi("services/input_text/set_value", { entity_id: HA_ANKUNFT, value: gewaehlt.length ? gewaehlt.join(",") : "keine" })
+        .then(() => { $("ankunftText").textContent = "Gespeichert."; setTimeout(text, 1500); })
+        .catch(() => alert("Einstellung konnte nicht gespeichert werden.")), 600);
+    });
+  }
   el.querySelectorAll(".einst[data-id]").forEach(z => {
     const min = +z.dataset.min, max = +z.dataset.max, step = +z.dataset.step || 1, w = z.querySelector(".wert");
     let t = null;
