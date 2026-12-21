@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Texterkennung installieren
+        if: github.event_name != 'push'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-deu
 
       - uses: actions/setup-python@v6
@@ -39,6 +40,9 @@ jobs:
         run: python -m pytest -v
 
       - name: Menüs auslesen
+        # Nicht bei jedem Push (sonst viele Abrufe an Tagen mit vielen App-Änderungen) – nur nach Zeitplan oder manuell.
+        # Bei einem Push wird die App mit den gespeicherten Menüs veröffentlicht.
+        if: github.event_name != 'push'
         run: python scraper/build_data.py
 
       - name: Meldungen der Kantonspolizei

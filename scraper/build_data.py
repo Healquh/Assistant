@@ -55,7 +55,7 @@ def main():
             d["eintraege"] = [e for e in d["eintraege"] if m.isoformat() <= e["datum"] <= bis]   # nur diese Woche
             # Nichts gefunden (Seite nicht erreichbar, Menü kurz weg …)? Dann bisherige Menüs dieser Woche behalten.
             vorher = alt.get((m.isoformat(), d["id"]))
-            if not d["eintraege"] and not d["woche"] and vorher and (vorher.get("eintraege") or vorher.get("woche")):
+            if not d["eintraege"] and not d["woche"] and not d.get("notiz") and vorher and (vorher.get("eintraege") or vorher.get("woche")):
                 print(f"{m}  {d['name']:16} nichts Neues ({d['fehler'] or 'leer'}) – bisherige Menüs behalten")
                 grund, details = d["fehler"], d["details"]
                 d = dict(vorher)

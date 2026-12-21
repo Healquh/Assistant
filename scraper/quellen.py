@@ -18,7 +18,7 @@ import tempfile
 import traceback
 from dataclasses import dataclass, field
 from functools import lru_cache
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 import berit_menu
 import netz
@@ -46,6 +46,7 @@ class QuellenErgebnis:
     eintraege: list[Eintrag] = field(default_factory=list)
     woche: list[Eintrag] = field(default_factory=list)  # gilt jeden Tag (z. B. Berit Wochenhit)
     fehler: str = ""                                  # kurze Meldung für die App
+    notiz: str = ""                                   # Info des Anbieters (z. B. «diese Woche kein Menü»), kein Fehler
     details: str = ""                                 # technischer Fehlertext (in der App unter "Infos")
 
 
@@ -96,6 +97,12 @@ def _kuerzen(text: str) -> str:
 # Gemsli Teufen (Menübild -> Texterkennung)
 # --------------------------------------------------------------------------- #
 GEMSLI_SEITE = "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/"
+# Umwege, falls der Gemsli-Server die GitHub-Server nicht durchlässt: Seite über einen Lesedienst (liefert das HTML),
+# Bilder über einen Bild-Zwischenspeicher. Beide holen nur die öffentliche Seite bzw. das öffentliche Bild.
+GEMSLI_SEITE_UMWEG = "https://r.jina.ai/" + GEMSLI_SEITE
+GEMSLI_BILD_UMWEG = "https://images.weserv.nl/?url="
+# Hinweis statt Menü, z. B. «In der Weihnachtswoche können wir keine Mittagsmenü anbieten.»
+GEMSLI_KEIN_MENU_RE = re.compile(r"kein(?:e|en)?\s+(?:Mittags)?men[üu]|geschlossen|Betriebsferien|Ferien", re.I)
 TAG_KURZ = {"mo": 0, "di": 1, "mi": 2, "do": 3, "fr": 4, "sa": 5, "so": 6}
 MONATE = {"januar": 1, "jan": 1, "februar": 2, "feb": 2, "märz": 3, "maerz": 3, "mär": 3, "april": 4, "apr": 4,
           "mai": 5, "juni": 6, "jun": 6, "juli": 7, "jul": 7, "august": 8, "aug": 8, "september": 9, "sep": 9,
@@ -119,7 +126,7 @@ def _gemsli_bilder() -> tuple[str, ...]:
     # Die Seite kommt gelegentlich ohne Menübild zurück (z. B. während sie bearbeitet wird oder aus einem
     # Zwischenspeicher) -> wie bei Netzfehlern nach einer Pause nochmals laden.
     for pause in (*netz.PAUSEN, None):
-        seite = netz.hole(GEMSLI_SEITE, HEADERS, 30).text
+        seite = netz.hole_mit_umweg(GEMSLI_SEITE, GEMSLI_SEITE_UMWEG, {**HEADERS, "X-Return-Format": "html"}, 60).text
         bilder = _gemsli_bilder_aus(seite)
         if bilder or pause is None:
             break
@@ -148,7 +155,8 @@ def _ocr(url: str) -> str:
     fd, pfad = tempfile.mkstemp(suffix=".png")
     try:
         with os.fdopen(fd, "wb") as f:
-            f.write(_download(url))
+            umweg = GEMSLI_BILD_UMWEG + quote(re.sub(r"^https?://", "", url), safe="")
+            f.write(netz.hole_mit_umweg(url, umweg, HEADERS, 60).content)
         return subprocess.run([exe, pfad, "-", "-l", "deu", "--psm", "6"],
                               capture_output=True, text=True, encoding="utf-8", timeout=60).stdout
     finally:
@@ -167,16 +175,23 @@ def lade_gemsli(montag: dt.date) -> QuellenErgebnis:
         r.fehler = "Keine Texterkennung verfügbar – siehe Originalbild."
         return r
     gelesen = unsicher = False
+    notiz = ""
     for url in bilder[:4]:
-        eintraege = _gemsli_lesen(_ocr(url), montag)
+        text = _ocr(url)
+        eintraege = _gemsli_lesen(text, montag)
         if not eintraege:
+            notiz = notiz or _gemsli_notiz(text)
+            if notiz and r.bild == bilder[0]:
+                r.bild = url
             continue
         gelesen = True
         unsicher = unsicher or not eintraege.sicher
         if _passt_zur_woche(eintraege, montag):
             r.bild, r.eintraege = url, eintraege
             return r
-    if unsicher:  # Gerichte lesbar, aber kein Datum -> Woche unklar, Bild zum Selbst-Nachsehen zeigen
+    if notiz:     # Bild mit Hinweis statt Menü (Festtage, Ferien …) -> als Info zeigen, nicht als Fehler
+        r.notiz = notiz
+    elif unsicher:  # Gerichte lesbar, aber kein Datum -> Woche unklar, Bild zum Selbst-Nachsehen zeigen
         r.fehler = "Datum im Menübild nicht lesbar – siehe Bild."
     elif gelesen:   # Menübilder lesbar, aber für eine andere Woche -> diese Woche nichts anzeigen
         r.bild = ""
@@ -184,6 +199,15 @@ def lade_gemsli(montag: dt.date) -> QuellenErgebnis:
     else:
         r.fehler = "Menübild konnte nicht automatisch gelesen werden – siehe Bild."
     return r
+
+
+def _gemsli_notiz(text: str) -> str:
+    """Satz aus einem Hinweisbild ohne Gerichte, der sagt, dass es kein Menü gibt (sonst "")."""
+    zeilen = " ".join(z.strip() for z in text.splitlines() if z.strip())
+    for satz in re.split(r"(?<=[.!])\s+", zeilen):
+        if GEMSLI_KEIN_MENU_RE.search(satz):
+            return satz.strip(" |")[:160]
+    return ""
 
 
 class _GemsliListe(list):

@@ -412,9 +412,12 @@ function hitsHtml(woche) {
   return h;
 }
 
-// Probleme beim Auslesen direkt beim Menü zeigen (Fehler, oder: alte Menüs behalten, weil neue nicht abrufbar)
+// Probleme beim Auslesen direkt beim Menü zeigen (Fehler, oder: alte Menüs behalten, weil neue nicht abrufbar).
+// Eine Info des Anbieters (z. B. «diese Woche kein Menü») kommt klein mit ℹ️ statt als Warnung.
 function quellenHinweise(woche, kurz = false) {
-  return woche.quellen.filter(q => q.fehler || q.hinweis).map(q => kurz
+  const notizen = woche.quellen.filter(q => q.notiz && !q.fehler && !q.hinweis).map(q =>
+    `<div class="muted ${kurz ? "einzeilig" : "mnotiz"}" style="margin-top:6px">ℹ️ ${esc(kurz ? q.name.split(" ")[0] : q.name)}: ${esc(q.notiz)}</div>`).join("");
+  return notizen + woche.quellen.filter(q => q.fehler || q.hinweis).map(q => kurz
     // Startseite: einzeilig (Kurzname, notfalls mit «…» abgeschnitten); ganzer Text im Menü-Tab
     ? `<div class="muted einzeilig" style="margin-top:6px">⚠️ ${esc(q.name.split(" ")[0])}: ${esc(q.hinweis || q.fehler)}</div>`
     : `<div class="card mfehler" style="--c:${q.farbe}">⚠️ <b>${esc(q.name)}:</b> ${esc(q.hinweis || q.fehler)}${
@@ -1878,6 +1881,7 @@ async function renderMenus(el) {
     const tel = TELEFON[q.id];
     h += `<div class="card s" style="--c:${q.farbe}"><h3>${esc(q.name)}</h3>
       ${q.info ? `<p>${esc(q.info)}</p>` : ""}${tel ? `<p><a href="${telHref(tel)}">📞 ${tel} anrufen</a></p>` : ""}
+      ${q.notiz ? `<p>ℹ️ ${esc(q.notiz)}</p>` : ""}
       ${q.hinweis || q.fehler ? `<p class="err">${esc(q.hinweis || q.fehler)}</p>` : ""}
       ${q.details && q.details !== q.fehler ? `<p class="fdetails">Technische Meldung: ${esc(q.details)}</p>` : ""}<p>${links}</p>
       ${istHttps(q.bild) ? `<img loading="lazy" src="${esc(q.bild)}" alt="Menü ${esc(q.name)}">` : ""}</div>`;

@@ -31,6 +31,19 @@ def hole(url: str, headers: dict | None = None, timeout: float = 30) -> requests
         time.sleep(PAUSEN[versuch])
 
 
+def hole_mit_umweg(url: str, umweg: str, headers: dict | None = None, timeout: float = 30) -> requests.Response:
+    """Erst direkt (ein Versuch); ist die Seite nicht erreichbar, über einen öffentlichen Zwischendienst (umweg).
+    Manche Webserver (z. B. Gemsli) lassen die GitHub-Server seit Dezember 2026 nicht mehr durch – von anderswo schon."""
+    try:
+        antwort = requests.get(url, headers=headers, timeout=min(timeout, 20))
+        if getattr(antwort, "status_code", 200) < 500:
+            return antwort
+        print(f"  {url}: HTTP {antwort.status_code} – versuche Umweg")
+    except _WIEDERHOLBAR as e:
+        print(f"  {url}: {type(e).__name__} – versuche Umweg")
+    return hole(umweg, headers, timeout)
+
+
 def kurzer_fehler(e: Exception) -> str:
     """Verständliche Kurzmeldung für die App (Details separat)."""
     if isinstance(e, requests.ConnectionError):

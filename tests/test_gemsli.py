@@ -203,3 +203,28 @@ def test_gemsli_ohne_lesbares_datum_passt_zu_keiner_woche():
     assert len(e) == 2 and not e.sicher
     assert not quellen._passt_zur_woche(e, MONTAG)
     assert quellen._passt_zur_woche(quellen._gemsli_lesen(OCR_TEXT, MONTAG), MONTAG)
+
+
+def test_gemsli_notiz_kein_menue():
+    text = "In der Weihnachtswoche können wir keine Mittagsmenü anbieten.\n\nHerzlichen Dank fürs Verständnis.|\n"
+    assert quellen._gemsli_notiz(text) == "In der Weihnachtswoche können wir keine Mittagsmenü anbieten."
+    assert quellen._gemsli_notiz(OCR_TEXT) == ""
+
+
+def test_hole_mit_umweg_bei_verbindungsfehler(monkeypatch):
+    aufgerufen = []
+
+    class Antwort:
+        status_code = 200
+        text = "über Umweg"
+
+    def get(url, **k):
+        aufgerufen.append(url)
+        if "gemsli-teufen.ch/essen" in url and not url.startswith("https://r.jina.ai/"):
+            raise quellen.netz.requests.ConnectionError("Network is unreachable")
+        return Antwort()
+
+    monkeypatch.setattr(quellen.netz.requests, "get", get)
+    r = quellen.netz.hole_mit_umweg(quellen.GEMSLI_SEITE, quellen.GEMSLI_SEITE_UMWEG)
+    assert r.text == "über Umweg"
+    assert aufgerufen == [quellen.GEMSLI_SEITE, quellen.GEMSLI_SEITE_UMWEG]
