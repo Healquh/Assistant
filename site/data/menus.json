@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-21T06:32+01:00",
+ "aktualisiert": "2026-12-21T11:33+01:00",
  "wochen": [
   {
    "montag": "2026-12-21",
@@ -150,21 +150,21 @@
      ],
      "fehler": "",
      "details": "",
-     "stand": "2026-12-21T06:32+01:00"
+     "stand": "2026-12-21T11:33+01:00"
     },
     {
      "id": "gemsli",
-     "name": "Gemsli Teufen",
-     "farbe": "#b5562f",
-     "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
-     "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
-     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2024/02/Bild-18.12.26-um-19.23.jpeg",
+     "name": "Gemsli",
+     "farbe": "#777",
+     "link": "",
+     "info": "",
+     "bild": "",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "Menübild konnte nicht automatisch gelesen werden – siehe Bild.",
-     "details": "",
-     "stand": "2026-12-21T06:32+01:00"
+     "fehler": "Website nicht erreichbar",
+     "details": "ConnectionError: HTTPSConnectionPool(host='gemsli-teufen.ch', port=443): Max retries exceeded with url: /essen-oeber-dgasse-take-away/ (Caused by NewConnectionError(\"HTTPSConnection(host='gemsli-teufen.ch', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable\"))",
+     "stand": "2026-12-21T11:33+01:00"
     }
    ]
   },
@@ -317,21 +317,21 @@
      ],
      "fehler": "",
      "details": "",
-     "stand": "2026-12-21T06:32+01:00"
+     "stand": "2026-12-21T11:33+01:00"
     },
     {
      "id": "gemsli",
-     "name": "Gemsli Teufen",
-     "farbe": "#b5562f",
-     "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
-     "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
-     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2024/02/Bild-18.12.26-um-19.23.jpeg",
+     "name": "Gemsli",
+     "farbe": "#777",
+     "link": "",
+     "info": "",
+     "bild": "",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "Menübild konnte nicht automatisch gelesen werden – siehe Bild.",
-     "details": "",
-     "stand": "2026-12-21T06:32+01:00"
+     "fehler": "Website nicht erreichbar",
+     "details": "ConnectionError: HTTPSConnectionPool(host='gemsli-teufen.ch', port=443): Max retries exceeded with url: /essen-oeber-dgasse-take-away/ (Caused by NewConnectionError(\"HTTPSConnection(host='gemsli-teufen.ch', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable\"))",
+     "stand": "2026-12-21T11:33+01:00"
     }
    ]
   }
