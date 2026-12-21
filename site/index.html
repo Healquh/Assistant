@@ -169,6 +169,13 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .licht small{font-size:9.5px}
 .licht.an{color:var(--ink)}.licht.an svg{background:var(--lf,#ffcf7a);border-color:var(--lf,#ffcf7a);color:#1f2421;box-shadow:0 0 9px var(--lf,#ffcf7a)}
 .licht.fehlt{opacity:.45}
+.allesaus{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;
+  background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:700;padding:7px 11px 7px 8px;gap:6px;text-align:left;white-space:nowrap;touch-action:manipulation}
+.allesaus svg{width:18px;height:18px;flex:none}.allesaus small{display:block;font-size:10.5px;font-weight:400;color:var(--mut)}
+.allesaus:disabled{opacity:.5}
+.szliste{display:grid;gap:8px;margin-top:10px}
+.szene{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;padding:10px 12px}
+.szene .szi{font-size:22px}.szene small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}.szene.laeuft{opacity:.6}.allesaus:not(:disabled):active{background:var(--line)}
 .lichtfenster{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);width:min(92vw,380px);padding:16px}
 .halarm{border:2px solid var(--warn)}.halarm .hstat.an{background:var(--warn);color:#fff}
 .hbatt{border:2px solid var(--info)}.hbatt.rot{border-color:var(--warn)}.hbatt .hstat{background:var(--info);color:#fff}.hbatt.rot .hstat{background:var(--warn)}
@@ -1053,7 +1060,7 @@ const LICHT_PLAN = {
   ],
   bereiche: [
     { name: "Wohnbereich", x: 2, y: 2 }, { name: "Bett", x: 2, y: 50 }, { name: "Esszimmer", x: 64, y: 2 },
-    { name: "Büro", x: 65, y: 25 }, { name: "Küche", x: 65, y: 48 }, { name: "Bad", x: 88, y: 92 },
+    { name: "Büro", x: 65, y: 25 }, { name: "Küche", x: 82, y: 54 }, { name: "Bad", x: 88, y: 92 },
   ],
   lichter: [
     { id: "light.stehlampe",        name: "Stehlampe", x: 9,  y: 24 },
@@ -1061,7 +1068,7 @@ const LICHT_PLAN = {
     { id: "light.wohnbereich_spots", name: "Wohnen",   x: 54, y: 20 },
     { id: "light.esszimmer_spots",  name: "Essen",     x: 89, y: 12 },
     { id: "light.buero_spots",      name: "Büro",      x: 89, y: 35 },
-    { id: "light.kueche_spots",     name: "Küche",     x: 89, y: 56 },
+    { id: "light.kueche_spots",     name: "Küche",     x: 62, y: 56 },
     { id: "light.gang",             name: "Gang",      x: 62, y: 86 },
     { id: "light.bad_dusche",       name: "Dusche",    x: 74, y: 75 },
     { id: "light.bad_lavabo",       name: "Lavabo",    x: 89, y: 78 },
@@ -1118,9 +1125,62 @@ function lichtHtml(s) {
       const st = s[l.id], { an, farbe, wartet } = lichtAnzeige(l.id, st);
       return `<button class="licht ${an ? "an" : ""} ${wartet ? "wartet" : ""} ${st ? "" : "fehlt"}" data-licht="${esc(l.id)}" style="left:${l.x}%;top:${l.y}%;${an ? `--lf:${farbe}` : ""}"
         aria-label="${esc(l.name)}" aria-pressed="${an}">${LICHT_ICON}<small>${esc(l.name)}</small></button>`;
-    }).join("")}</div>
+    }).join("")}${p.lichter.some(l => s[l.id]) ? szenenKnopfHtml() + allesAusHtml(s) : ""}</div>
     <p class="muted" style="margin:8px 0 0">${p.lichter.some(l => s[l.id]) ? "Tippen: ein/aus · Gedrückt halten: Helligkeit und Farbe"
       : "Die Lampen sind noch nicht eingebunden."}</p></div>`;
+}
+// Schalter «Alle aus» im freien Feld unten links (ausserhalb der Wohnung); zeigt, wie viele Lichter brennen
+const ALLES_AUS_POS = { x: 40.5, y: 85 };   // links daneben Platz für den Szenen-Knopf
+function allesAusHtml(s) {
+  const n = LICHT_PLAN.lichter.filter(l => s[l.id] && s[l.id].state === "on").length;
+  return `<button class="allesaus" id="allesAus" style="left:${ALLES_AUS_POS.x}%;top:${ALLES_AUS_POS.y}%" ${n ? "" : "disabled"}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.2a8 8 0 1 0 11.4 0"/></svg>
+    <span>Alle aus<small>${n ? `${n} ${n === 1 ? "Licht" : "Lichter"} an` : "alles aus"}</small></span></button>`;
+}
+// Szenen für die Wohnung (Bad bleibt beim Bewegungsmelder). Lampen in «an» gehen mit diesen Werten an,
+// alle anderen Lampen des Grundrisses gehen aus.
+const SZENEN_POS = { x: 13, y: 85 };   // zusammen mit «Alle aus» im freien Feld unten links
+const SZENEN = [
+  { name: "Gemütlich", icon: "🕯️", text: "Wohnen, Stehlampe und Essen warm und gedimmt", an: {
+      "light.stehlampe": { brightness_pct: 45, color_temp_kelvin: 2200 },
+      "light.wohnbereich_spots": { brightness_pct: 25, color_temp_kelvin: 2200 },
+      "light.esszimmer_spots": { brightness_pct: 20, color_temp_kelvin: 2200 } } },
+  { name: "Film", icon: "🎬", text: "Nur die Stehlampe ganz schwach", an: {
+      "light.stehlampe": { brightness_pct: 8, color_temp_kelvin: 2200 } } },
+  { name: "Hell", icon: "☀️", text: "Alle Lichter 100 %, neutralweiss", an: "alle", wert: { brightness_pct: 100, color_temp_kelvin: 4000 } },
+];
+const szenenLampen = () => LICHT_PLAN.lichter.filter(l => !l.id.startsWith("light.bad_")).map(l => l.id);
+function szenenKnopfHtml() {
+  return `<button class="allesaus" id="szenen" style="left:${SZENEN_POS.x}%;top:${SZENEN_POS.y}%">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
+    <span>Szenen</span></button>`;
+}
+function szeneStarten(sz) {
+  const alle = szenenLampen();
+  const an = sz.an === "alle" ? Object.fromEntries(alle.map(id => [id, sz.wert])) : sz.an;
+  const aus = alle.filter(id => !an[id]);
+  // je gleiche Werte ein Aufruf; jede Lampe hat eigene Werte -> einzeln
+  const auftraege = Object.entries(an).map(([id, d]) => haApi("services/light/turn_on", { entity_id: id, ...d }));
+  if (aus.length) auftraege.push(haApi("services/light/turn_off", { entity_id: aus }));
+  Object.keys(an).forEach(id => sollSetzen(id, true)); aus.forEach(id => sollSetzen(id, false));
+  return Promise.all(auftraege);
+}
+function szenenMenue(el) {
+  const d = document.createElement("dialog");
+  d.className = "lichtfenster";
+  d.innerHTML = `<div class="ch"><h2>✨ Szenen</h2><button class="zu" aria-label="Schliessen">✕</button></div>
+    <div class="szliste">${SZENEN.map((sz, i) => `<button class="szene" data-i="${i}"><span class="szi">${sz.icon}</span>
+      <span><b>${esc(sz.name)}</b><small>${esc(sz.text)}</small></span></button>`).join("")}</div>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">Bad bleibt beim Bewegungsmelder.</p>`;
+  document.body.appendChild(d);
+  d.querySelectorAll(".szene").forEach(b => b.onclick = () => {
+    b.classList.add("laeuft");
+    szeneStarten(SZENEN[+b.dataset.i]).catch(() => alert("Szene konnte nicht gestartet werden.")).finally(() => { d.close(); });
+  });
+  d.querySelector(".zu").onclick = () => d.close();
+  d.onclick = e => { if (e.target === d) d.close(); };
+  d.onclose = () => { d.remove(); if (istAktiv("home")) lichtNachladen(el); };
+  d.showModal();
 }
 const LICHT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>';
 
@@ -1129,6 +1189,16 @@ const lichtNachladen = el => [700, 2500].forEach(ms => setTimeout(() => istAktiv
 
 // Knöpfe verdrahten: kurzer Druck schaltet, langer (½ s) öffnet das Einstell-Fenster
 function lichtKnoepfe(el, s) {
+  if ($("szenen")) $("szenen").onclick = () => szenenMenue(el);
+  const aus = $("allesAus");
+  if (aus) aus.onclick = () => {
+    // sofort anzeigen, dann alle Lichter (auch Bad und nicht im Grundriss) ausschalten
+    el.querySelectorAll(".licht.an, .licht.wartet").forEach(b => { b.classList.remove("an", "wartet"); sollSetzen(b.dataset.licht, false); });
+    aus.disabled = true; aus.querySelector("small").textContent = "schaltet aus …";
+    haApi("services/light/turn_off", { entity_id: "all" })
+      .catch(() => alert("Lichter konnten nicht ausgeschaltet werden."))
+      .finally(() => lichtNachladen(el));
+  };
   el.querySelectorAll("[data-licht]").forEach(b => {
     let t = null, lang = false;
     b.oncontextmenu = e => e.preventDefault();
@@ -1321,11 +1391,19 @@ const HA_VERZOEGERUNG = [
     text: "So lange bleibt das Licht nach der letzten Bewegung an.",
     hinweis: "Von 23 bis 6 Uhr geht es nur gedimmt an (15 %, warmweiss)." },
 ];
-// Einschaltlicht: welche Lichter beim Heimkommen (Handy wieder im WLAN, dunkel) angehen.
-// Gespeichert als Komma-Liste in input_text.licht_ankunft; leer = Vorgabe, «keine» = nichts. Bad schaltet der Bewegungsmelder.
+// Lichtauswahl im Zahnrad: welche Lichter bei Ankunft bzw. vor dem Wecker angehen. Gespeichert als Komma-Liste in
+// einem input_text von Home Assistant; leer = Vorgabe, «keine» = nichts. Bad fehlt (das schaltet der Bewegungsmelder).
 const HA_ANKUNFT = "input_text.licht_ankunft";
-const ANKUNFT_VORGABE = ["light.wohnbereich_spots", "light.kueche_spots"];
-const ankunftLichter = () => LICHT_PLAN.lichter.filter(l => !l.id.startsWith("light.bad_"));
+const LICHT_AUSWAHL = [
+  { id: HA_ANKUNFT, titel: "💡 Einschaltlicht", vorgabe: ["light.wohnbereich_spots", "light.kueche_spots"],
+    text: "Diese Lichter gehen an, wenn du nach Hause kommst (Handy wieder im WLAN) und es dunkel ist.",
+    leer: "Keine Lichter gewählt – beim Heimkommen geht nichts an." },
+  { id: "input_text.licht_morgen", titel: "🌅 Morgenlicht", vorgabe: ["light.bett"],
+    text: "Diese Lichter werden vor dem Wecker langsam heller (von schwach und warm bis hell), wenn du zuhause bist und es dunkel ist.",
+    leer: "Keine Lichter gewählt – Morgenlicht ist aus.",
+    zahl: { id: "input_number.morgenlicht_vorlauf", titel: "Vorlauf", einheit: "min", text: "So lange vor dem Wecker beginnt es hell zu werden." } },
+];
+const auswahlLichter = () => LICHT_PLAN.lichter.filter(l => !l.id.startsWith("light.bad_"));
 let homeAnsicht = "start";
 const ZAHNRAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 function zahnrad(el, zeigen) {
@@ -1342,46 +1420,52 @@ function zahnrad(el, zeigen) {
 async function homeEinstellungen(el) {
   if (istAktiv("home")) $("subtitle").textContent = "Einstellungen";
   el.innerHTML = '<p class="muted">Lade Einstellungen …</p>';
-  let werte;
-  let ankunft = null;
-  try { [werte, ankunft] = await Promise.all([Promise.all(HA_VERZOEGERUNG.map(v => haApi("states/" + v.id).catch(() => null))),
-                                              haApi("states/" + HA_ANKUNFT).catch(() => null)]); }
-  catch (e) { werte = []; }
-  const roh = ankunft ? ankunft.state : "";
-  let gewaehlt = !roh || roh === "unknown" || roh === "unavailable" ? [...ANKUNFT_VORGABE]
-               : roh === "keine" ? [] : roh.split(",").map(x => x.trim()).filter(Boolean);
+  const zustand = id => haApi("states/" + id).catch(() => null);
+  let werte = [], auswahl = [], zahlen = [];
+  try {
+    [werte, auswahl, zahlen] = await Promise.all([Promise.all(HA_VERZOEGERUNG.map(v => zustand(v.id))),
+      Promise.all(LICHT_AUSWAHL.map(k => zustand(k.id))), Promise.all(LICHT_AUSWAHL.map(k => k.zahl ? zustand(k.zahl.id) : null))]);
+  } catch (e) {}
   if (!istAktiv("home") || homeAnsicht !== "einstellungen") return;
-  el.innerHTML = `<div class="card"><h2 class="hh">⏱️ Ausschaltverzögerungen</h2>${HA_VERZOEGERUNG.map((v, i) => {
-      const st = werte[i];
-      if (!st) return `<div class="einst"><b>${esc(v.titel)}</b><p class="err">Wert in Home Assistant nicht gefunden.</p></div>`;
-      const a = st.attributes;
-      return `<div class="einst" data-id="${esc(v.id)}" data-min="${a.min}" data-max="${a.max}" data-step="${a.step}">
-        <div class="ch"><b>${esc(v.titel)}</b><div class="stepper"><button data-d="-1" aria-label="weniger">−</button>
-          <span><b class="wert">${Math.round(parseFloat(st.state))}</b> min</span><button data-d="1" aria-label="mehr">+</button></div></div>
-        <p class="muted">${esc(v.text)}<br><i>${esc(v.hinweis)}</i></p></div>`;
-    }).join("")}</div>
-    <div class="card"><h2 class="hh">💡 Einschaltlicht</h2>
-      <p class="muted" style="margin:0 0 10px">Diese Lichter gehen an, wenn du nach Hause kommst (Handy wieder im WLAN) und es dunkel ist.</p>
-      ${ankunft ? `<div class="chips ankunft" id="ankunft">${ankunftLichter().map(l =>
-        `<button class="chip ${gewaehlt.includes(l.id) ? "on" : ""}" data-licht="${esc(l.id)}" aria-pressed="${gewaehlt.includes(l.id)}">${esc(l.name)}</button>`).join("")}</div>
-      <p class="muted" id="ankunftText" style="margin:0"></p>`
-      : `<p class="err">Einstellung in Home Assistant nicht gefunden.</p>`}</div>
+  // Zahl mit −/+ (input_number); Speichern übernimmt die gemeinsame Verdrahtung unten
+  const stepper = (id, st, titel, einheit, text = "", hinweis = "") => {
+    if (!st) return `<div class="einst"><b>${esc(titel)}</b><p class="err">Wert in Home Assistant nicht gefunden.</p></div>`;
+    const a = st.attributes;
+    return `<div class="einst" data-id="${esc(id)}" data-min="${a.min}" data-max="${a.max}" data-step="${a.step}">
+      <div class="ch"><b>${esc(titel)}</b><div class="stepper"><button data-d="-1" aria-label="weniger">−</button>
+        <span><b class="wert">${Math.round(parseFloat(st.state))}</b> ${esc(einheit)}</span><button data-d="1" aria-label="mehr">+</button></div></div>
+      ${text || hinweis ? `<p class="muted">${esc(text)}${hinweis ? `<br><i>${esc(hinweis)}</i>` : ""}</p>` : ""}</div>`;
+  };
+  const gewaehlt = LICHT_AUSWAHL.map((k, i) => {
+    const roh = auswahl[i] ? auswahl[i].state : "";
+    return !roh || roh === "unknown" || roh === "unavailable" ? [...k.vorgabe] : roh === "keine" ? [] : roh.split(",").map(x => x.trim()).filter(Boolean);
+  });
+  el.innerHTML = `<div class="card"><h2 class="hh">⏱️ Ausschaltverzögerungen</h2>${HA_VERZOEGERUNG.map((v, i) =>
+      stepper(v.id, werte[i], v.titel, "min", v.text, v.hinweis)).join("")}</div>
+    ${LICHT_AUSWAHL.map((k, i) => `<div class="card"><h2 class="hh">${k.titel}</h2>
+      <p class="muted" style="margin:0 0 10px">${esc(k.text)}</p>
+      ${auswahl[i] ? `<div class="chips ankunft" data-auswahl="${i}">${auswahlLichter().map(l =>
+        `<button class="chip ${gewaehlt[i].includes(l.id) ? "on" : ""}" data-licht="${esc(l.id)}" aria-pressed="${gewaehlt[i].includes(l.id)}">${esc(l.name)}</button>`).join("")}</div>
+      <p class="muted atext" style="margin:0"></p>`
+      : `<p class="err">Einstellung in Home Assistant nicht gefunden.</p>`}
+      ${k.zahl ? stepper(k.zahl.id, zahlen[i], k.zahl.titel, k.zahl.einheit, k.zahl.text) : ""}</div>`).join("")}
     <p class="muted" style="margin:4px 4px 0"><a href="#" id="hZurueck" style="color:inherit">← Zurück zur Übersicht</a></p>`;
   $("hZurueck").onclick = e => { e.preventDefault(); homeAnsicht = "start"; renderHome(el); };
-  if ($("ankunft")) {
-    const text = () => { $("ankunftText").textContent = gewaehlt.length ? "" : "Keine Lichter gewählt – beim Heimkommen geht nichts an."; };
+  el.querySelectorAll("[data-auswahl]").forEach(box => {
+    const i = +box.dataset.auswahl, k = LICHT_AUSWAHL[i], info = box.nextElementSibling;
+    const text = () => { info.textContent = gewaehlt[i].length ? "" : k.leer; };
     text();
     let t = null;
-    $("ankunft").querySelectorAll("[data-licht]").forEach(b => b.onclick = () => {
-      const id = b.dataset.licht, an = !gewaehlt.includes(id);
-      gewaehlt = an ? [...gewaehlt, id] : gewaehlt.filter(x => x !== id);
+    box.querySelectorAll("[data-licht]").forEach(b => b.onclick = () => {
+      const id = b.dataset.licht, an = !gewaehlt[i].includes(id);
+      gewaehlt[i] = an ? [...gewaehlt[i], id] : gewaehlt[i].filter(x => x !== id);
       b.classList.toggle("on", an); b.setAttribute("aria-pressed", an); text();
       clearTimeout(t);   // erst speichern, wenn nicht mehr weiter getippt wird
-      t = setTimeout(() => haApi("services/input_text/set_value", { entity_id: HA_ANKUNFT, value: gewaehlt.length ? gewaehlt.join(",") : "keine" })
-        .then(() => { $("ankunftText").textContent = "Gespeichert."; setTimeout(text, 1500); })
+      t = setTimeout(() => haApi("services/input_text/set_value", { entity_id: k.id, value: gewaehlt[i].length ? gewaehlt[i].join(",") : "keine" })
+        .then(() => { info.textContent = "Gespeichert."; setTimeout(text, 1500); })
         .catch(() => alert("Einstellung konnte nicht gespeichert werden.")), 600);
     });
-  }
+  });
   el.querySelectorAll(".einst[data-id]").forEach(z => {
     const min = +z.dataset.min, max = +z.dataset.max, step = +z.dataset.step || 1, w = z.querySelector(".wert");
     let t = null;
