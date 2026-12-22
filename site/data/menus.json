@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-21T11:33+01:00",
+ "aktualisiert": "2026-12-22T06:24+01:00",
  "wochen": [
   {
    "montag": "2026-12-21",
@@ -149,22 +149,24 @@
       }
      ],
      "fehler": "",
+     "notiz": "",
      "details": "",
-     "stand": "2026-12-21T11:33+01:00"
+     "stand": "2026-12-22T06:24+01:00"
     },
     {
      "id": "gemsli",
-     "name": "Gemsli",
-     "farbe": "#777",
-     "link": "",
-     "info": "",
-     "bild": "",
+     "name": "Gemsli Teufen",
+     "farbe": "#b5562f",
+     "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
+     "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
+     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2024/02/Gemse_einzeln.png",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "Website nicht erreichbar",
-     "details": "ConnectionError: HTTPSConnectionPool(host='gemsli-teufen.ch', port=443): Max retries exceeded with url: /essen-oeber-dgasse-take-away/ (Caused by NewConnectionError(\"HTTPSConnection(host='gemsli-teufen.ch', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable\"))",
-     "stand": "2026-12-21T11:33+01:00"
+     "fehler": "",
+     "notiz": "In der Weihnachtswoche können wir keine Mittagsmenü anbieten.",
+     "details": "",
+     "stand": "2026-12-22T06:24+01:00"
     }
    ]
   },
@@ -316,22 +318,24 @@
       }
      ],
      "fehler": "",
+     "notiz": "",
      "details": "",
-     "stand": "2026-12-21T11:33+01:00"
+     "stand": "2026-12-22T06:24+01:00"
     },
     {
      "id": "gemsli",
-     "name": "Gemsli",
-     "farbe": "#777",
-     "link": "",
-     "info": "",
-     "bild": "",
+     "name": "Gemsli Teufen",
+     "farbe": "#b5562f",
+     "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
+     "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
+     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2024/02/Gemse_einzeln.png",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "Website nicht erreichbar",
-     "details": "ConnectionError: HTTPSConnectionPool(host='gemsli-teufen.ch', port=443): Max retries exceeded with url: /essen-oeber-dgasse-take-away/ (Caused by NewConnectionError(\"HTTPSConnection(host='gemsli-teufen.ch', port=443): Failed to establish a new connection: [Errno 101] Network is unreachable\"))",
-     "stand": "2026-12-21T11:33+01:00"
+     "fehler": "",
+     "notiz": "In der Weihnachtswoche können wir keine Mittagsmenü anbieten.",
+     "details": "",
+     "stand": "2026-12-22T06:24+01:00"
     }
    ]
   }
