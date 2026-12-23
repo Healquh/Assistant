@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-22T11:29+01:00",
+ "aktualisiert": "2026-12-23T06:23+01:00",
  "wochen": [
   {
    "montag": "2026-12-21",
@@ -151,7 +151,7 @@
      "fehler": "",
      "notiz": "",
      "details": "",
-     "stand": "2026-12-22T11:29+01:00"
+     "stand": "2026-12-23T06:23+01:00"
     },
     {
      "id": "gemsli",
@@ -166,7 +166,7 @@
      "fehler": "",
      "notiz": "In der Weihnachtswoche können wir keine Mittagsmenü anbieten.",
      "details": "",
-     "stand": "2026-12-22T11:29+01:00"
+     "stand": "2026-12-23T06:23+01:00"
     }
    ]
   },
@@ -320,7 +320,7 @@
      "fehler": "",
      "notiz": "",
      "details": "",
-     "stand": "2026-12-22T11:29+01:00"
+     "stand": "2026-12-23T06:23+01:00"
     },
     {
      "id": "gemsli",
@@ -335,7 +335,7 @@
      "fehler": "",
      "notiz": "In der Weihnachtswoche können wir keine Mittagsmenü anbieten.",
      "details": "",
-     "stand": "2026-12-22T11:29+01:00"
+     "stand": "2026-12-23T06:23+01:00"
     }
    ]
   }
