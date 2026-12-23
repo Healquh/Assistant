@@ -188,6 +188,8 @@ button.reload{border:1px solid var(--line);background:var(--card);color:var(--in
 .farben{display:flex;gap:7px;flex-wrap:wrap}
 .farben button{width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--c)}
 .farbwahl.gewaehlt{outline:3px solid var(--ink);outline-offset:3px}
+.lwert{flex:none;width:38px;height:38px;padding:0;border-radius:50%;border:1px solid var(--line)}
+.lwert.regenbogen{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red)}
 .weissreihe{display:flex;align-items:flex-start;gap:12px}
 .weissknopf{flex:none;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid var(--line);background:#fff6e8}
 .kelvinfeld{flex:1}.kelvintext{display:flex;justify-content:space-between;font-size:11.5px;margin-top:2px}
@@ -1247,10 +1249,15 @@ const kelvinZuHex = k => {
 const gedimmt = (farbe, hell) => `color-mix(in srgb, ${farbe} ${Math.round(35 + 0.65 * hell)}%, #000)`;
 let lichtKopie = "";        // zuletzt kopierter Farbcode (falls die Zwischenablage nicht gelesen werden darf)
 
-async function lichtEinstellen(el, id, st) {
+// Mit «vorgabe» schaltet das Fenster keine Lampe, sondern wählt einen Wert aus (Heimkommlicht im Zahnrad):
+// { titel, wert: { hell, kelvin | hs }, fertig(wert | null) } – null = «wie zuletzt»
+async function lichtEinstellen(el, id, st, vorgabe) {
   if (lichtFenster) return;                    // nie zwei Fenster übereinander
   lichtFenster = true;
-  try { st = await haApi("states/" + encodeURIComponent(id)); } catch (e) {}
+  const auswahl = vorgabe && { ...vorgabe.wert };
+  if (vorgabe) st = { state: "on", attributes: { supported_color_modes: ["color_temp", "hs"], brightness: auswahl.hell * 2.55,
+    ...(auswahl.hs ? { color_mode: "hs", hs_color: auswahl.hs } : { color_mode: "color_temp", color_temp_kelvin: auswahl.kelvin }) } };
+  else try { st = await haApi("states/" + encodeURIComponent(id)); } catch (e) {}
   if (!istAktiv("home")) { lichtFenster = null; return; }   // aktueller Zustand (der angezeigte kann Sekunden alt sein)
   const soll = lichtSoll[id];
   if (st && soll && Date.now() < soll.bis && (st.state === "on") !== soll.an) st = { ...st, state: soll.an ? "on" : "off" };
@@ -1274,7 +1281,7 @@ async function lichtEinstellen(el, id, st) {
   }
   const d = document.createElement("dialog");
   d.className = "lichtfenster";
-  d.innerHTML = `<div class="ch"><h2>💡 ${esc(l ? l.name : id)}</h2><button class="zu" aria-label="Schliessen">✕</button></div>
+  d.innerHTML = `<div class="ch"><h2>💡 ${esc(vorgabe ? vorgabe.titel : l ? l.name : id)}</h2><button class="zu" aria-label="Schliessen">✕</button></div>
     ${dimmbar ? `<label class="hfeld">Helligkeit <span id="lhWert">${hell} %</span><input id="lhell" class="regler hellregler" type="range" min="1" max="100" value="${hell}"></label>` : ""}
     ${weiss ? `<div class="hfeld">Weiss</div><div class="weissreihe"><button class="farbwahl weissknopf" data-wahl="weiss" aria-label="Weiss"></button>
       <div class="kelvinfeld"><input id="lkelvin" class="regler kelvin" type="range" min="${Math.floor(kMin / 50) * 50}" max="${Math.ceil(kMax / 50) * 50}" step="50" data-kmin="${kMin}" data-kmax="${kMax}" value="${Math.min(kMax, Math.max(kMin, kelvin))}">
@@ -1285,12 +1292,12 @@ async function lichtEinstellen(el, id, st) {
       <div id="lKreisTeil" ${wahl === "kreis" ? "" : "hidden"}><div class="farbkreis" id="lKreis"><i id="lPunkt"></i></div>
         <div class="farbcode"><input id="lHex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Farbcode">
           <button class="hk zweit" id="lKopie">Kopieren</button><button class="hk zweit" id="lEinf">Einfügen</button></div></div>` : ""}
-    <div class="hknoepfe"><button class="hk gross" id="lSchalter"></button></div>`;
+    <div class="hknoepfe">${vorgabe ? '<button class="hk zweit" id="lZuletzt">Wie zuletzt</button>' : ""}<button class="hk gross" id="lSchalter"></button></div>`;
   document.body.appendChild(d);
   lichtFenster = d;
   const $d = s => d.querySelector(s);
   const schalter = $d("#lSchalter");
-  const zeigeAn = x => { an = x; schalter.textContent = an ? "Ausschalten" : "Einschalten"; };
+  const zeigeAn = x => { an = x; schalter.textContent = vorgabe ? "Übernehmen" : an ? "Ausschalten" : "Einschalten"; };
   // Gewählte Farbe markieren; der Helligkeits-Regler verläuft von dunkel bis zu dieser Farbe
   const markiere = (w, farbe) => {
     wahl = w; d.querySelectorAll(".farbwahl").forEach(b => b.classList.toggle("gewaehlt", b.dataset.wahl === w));
@@ -1299,6 +1306,12 @@ async function lichtEinstellen(el, id, st) {
   zeigeAn(an);
   markiere(wahl, wahl === "weiss" ? kelvinZuHex(kelvin) : hsJetzt ? hsZuHex(...hsJetzt) : lichtFarben[id] || "#ffd58a");
   const senden = (dienst, daten) => {
+    if (vorgabe) {
+      if (daten.brightness_pct) auswahl.hell = daten.brightness_pct;
+      if (daten.color_temp_kelvin) { auswahl.kelvin = daten.color_temp_kelvin; auswahl.hs = null; }
+      if (daten.hs_color || daten.rgb_color) auswahl.hs = (daten.hs_color || rgbZuHs(daten.rgb_color)).map(Math.round);
+      return;
+    }
     if (dienst === "turn_on") zeigeAn(true);
     const neu = daten.hs_color ? hsZuHex(...daten.hs_color) : daten.rgb_color ? "#" + daten.rgb_color.map(x => x.toString(16).padStart(2, "0")).join("")
               : daten.color_temp_kelvin ? kelvinZuHex(daten.color_temp_kelvin) : null;
@@ -1306,7 +1319,7 @@ async function lichtEinstellen(el, id, st) {
     return haApi("services/light/" + dienst, { entity_id: id, ...daten }).catch(() => alert("Licht konnte nicht eingestellt werden."));
   };
   // kurz warten, bis der Finger ruht – je Regler getrennt, damit sich Helligkeit und Wärme nicht gegenseitig verschlucken
-  const spaeter = (() => { const t = {}; return (art, f) => { clearTimeout(t[art]); t[art] = setTimeout(f, 220); }; })();
+  const spaeter = (() => { const t = {}; return (art, f) => { clearTimeout(t[art]); if (vorgabe) f(); else t[art] = setTimeout(f, 220); }; })();
 
   const r = $d("#lhell");
   // Weiss- und Farbknöpfe zeigen die gewählte Wärme bzw. Farbe so hell, wie die Lampe eingestellt ist
@@ -1375,9 +1388,13 @@ async function lichtEinstellen(el, id, st) {
     };
   }
   schalter.onclick = () => { if (an) { zeigeAn(false); senden("turn_off", {}); } else senden("turn_on", r ? { brightness_pct: +r.value } : {}); };
+  if (vorgabe) {
+    schalter.onclick = () => { d.close(); vorgabe.fertig(auswahl); };
+    $d("#lZuletzt").onclick = () => { d.close(); vorgabe.fertig(null); };
+  }
   $d(".zu").onclick = () => d.close();
   d.onclick = e => { if (e.target === d) d.close(); };        // Tippen neben das Fenster schliesst es
-  d.onclose = () => { d.remove(); lichtFenster = null; if (istAktiv("home")) homeLaden(el); lichtNachladen(el); };
+  d.onclose = () => { d.remove(); lichtFenster = null; if (vorgabe) return; if (istAktiv("home")) homeLaden(el); lichtNachladen(el); };
   d.showModal();
 }
 
@@ -1395,14 +1412,21 @@ const HA_VERZOEGERUNG = [
 // einem input_text von Home Assistant; leer = Vorgabe, «keine» = nichts. Bad fehlt (das schaltet der Bewegungsmelder).
 const HA_ANKUNFT = "input_text.licht_ankunft";
 const LICHT_AUSWAHL = [
-  { id: HA_ANKUNFT, titel: "💡 Einschaltlicht", vorgabe: ["light.wohnbereich_spots", "light.kueche_spots"],
-    text: "Diese Lichter gehen an, wenn du nach Hause kommst (Handy wieder im WLAN) und es dunkel ist.",
+  { id: HA_ANKUNFT, titel: "💡 Heimkommlicht", vorgabe: ["light.wohnbereich_spots", "light.kueche_spots"],
+    wert: "input_text.licht_ankunft_wert",
+    text: "Diese Lichter gehen an, wenn du nach Hause kommst (Handy wieder im WLAN) und es dämmert, dunkel oder sehr trüb ist.",
     leer: "Keine Lichter gewählt – beim Heimkommen geht nichts an." },
   { id: "input_text.licht_morgen", titel: "🌅 Morgenlicht", vorgabe: ["light.bett"],
     text: "Diese Lichter werden vor dem Wecker langsam heller (von schwach und warm bis hell), wenn du zuhause bist und es dunkel ist.",
     leer: "Keine Lichter gewählt – Morgenlicht ist aus.",
     zahl: { id: "input_number.morgenlicht_vorlauf", titel: "Vorlauf", einheit: "min", text: "So lange vor dem Wecker beginnt es hell zu werden." } },
 ];
+// Helligkeit und Farbe als Text: «70;k2700» (Weiss in Kelvin) oder «70;h30,100» (Farbton, Sättigung); sonst: wie zuletzt eingestellt
+function lichtWertLesen(text) {
+  const m = /^(\d+);(?:k(\d+)|h(\d+),(\d+))$/.exec(text || "");
+  return m && { hell: +m[1], kelvin: m[2] ? +m[2] : 2700, hs: m[2] ? null : [+m[3], +m[4]] };
+}
+const lichtWertText = w => w ? `${w.hell};${w.hs ? "h" + w.hs.join(",") : "k" + w.kelvin}` : "zuletzt";
 const auswahlLichter = () => LICHT_PLAN.lichter.filter(l => !l.id.startsWith("light.bad_"));
 let homeAnsicht = "start";
 const ZAHNRAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
@@ -1421,10 +1445,11 @@ async function homeEinstellungen(el) {
   if (istAktiv("home")) $("subtitle").textContent = "Einstellungen";
   el.innerHTML = '<p class="muted">Lade Einstellungen …</p>';
   const zustand = id => haApi("states/" + id).catch(() => null);
-  let werte = [], auswahl = [], zahlen = [];
+  let werte = [], auswahl = [], zahlen = [], lichtwerte = [];
   try {
-    [werte, auswahl, zahlen] = await Promise.all([Promise.all(HA_VERZOEGERUNG.map(v => zustand(v.id))),
-      Promise.all(LICHT_AUSWAHL.map(k => zustand(k.id))), Promise.all(LICHT_AUSWAHL.map(k => k.zahl ? zustand(k.zahl.id) : null))]);
+    [werte, auswahl, zahlen, lichtwerte] = await Promise.all([Promise.all(HA_VERZOEGERUNG.map(v => zustand(v.id))),
+      Promise.all(LICHT_AUSWAHL.map(k => zustand(k.id))), Promise.all(LICHT_AUSWAHL.map(k => k.zahl ? zustand(k.zahl.id) : null)),
+      Promise.all(LICHT_AUSWAHL.map(k => k.wert ? zustand(k.wert) : null))]);
   } catch (e) {}
   if (!istAktiv("home") || homeAnsicht !== "einstellungen") return;
   // Zahl mit −/+ (input_number); Speichern übernimmt die gemeinsame Verdrahtung unten
@@ -1448,7 +1473,10 @@ async function homeEinstellungen(el) {
         `<button class="chip ${gewaehlt[i].includes(l.id) ? "on" : ""}" data-licht="${esc(l.id)}" aria-pressed="${gewaehlt[i].includes(l.id)}">${esc(l.name)}</button>`).join("")}</div>
       <p class="muted atext" style="margin:0"></p>`
       : `<p class="err">Einstellung in Home Assistant nicht gefunden.</p>`}
-      ${k.zahl ? stepper(k.zahl.id, zahlen[i], k.zahl.titel, k.zahl.einheit, k.zahl.text) : ""}</div>`).join("")}
+      ${k.zahl ? stepper(k.zahl.id, zahlen[i], k.zahl.titel, k.zahl.einheit, k.zahl.text) : ""}
+      ${!k.wert ? "" : `<div class="einst"><div class="ch" style="align-items:center"><b>Helligkeit und Farbe</b>${lichtwerte[i]
+        ? `<button class="farbwahl lwert" data-lwert="${i}" aria-label="Helligkeit und Farbe einstellen"></button>` : ""}</div>
+        <p class="${lichtwerte[i] ? "muted" : "err"}">${lichtwerte[i] ? "" : "Einstellung in Home Assistant nicht gefunden."}</p></div>`}</div>`).join("")}
     <p class="muted" style="margin:4px 4px 0"><a href="#" id="hZurueck" style="color:inherit">← Zurück zur Übersicht</a></p>`;
   $("hZurueck").onclick = e => { e.preventDefault(); homeAnsicht = "start"; renderHome(el); };
   el.querySelectorAll("[data-auswahl]").forEach(box => {
@@ -1465,6 +1493,20 @@ async function homeEinstellungen(el) {
         .then(() => { info.textContent = "Gespeichert."; setTimeout(text, 1500); })
         .catch(() => alert("Einstellung konnte nicht gespeichert werden.")), 600);
     });
+  });
+  el.querySelectorAll("[data-lwert]").forEach(b => {
+    const i = +b.dataset.lwert, k = LICHT_AUSWAHL[i], info = b.closest(".einst").querySelector("p");
+    let wert = lichtWertLesen(lichtwerte[i].state);
+    const zeigen = () => {
+      b.classList.toggle("regenbogen", !wert);
+      b.style.background = wert ? gedimmt(wert.hs ? hsZuHex(...wert.hs) : kelvinZuHex(wert.kelvin), wert.hell) : "";
+      info.textContent = !wert ? "Wie zuletzt eingestellt. Tippe auf den Kreis, um einen festen Wert zu wählen."
+        : `${wert.hell} %, ${wert.hs ? "Farbe" : wert.kelvin < 3300 ? "warmweiss" : wert.kelvin < 5000 ? "neutralweiss" : "kaltweiss"}`;
+    };
+    zeigen();
+    b.onclick = () => lichtEinstellen(el, k.id, null, { titel: k.titel.replace(/^\S+ /, ""), wert: wert || { hell: 70, kelvin: 2700, hs: null },
+      fertig: neu => haApi("services/input_text/set_value", { entity_id: k.wert, value: lichtWertText(neu) })
+        .then(() => { wert = neu; zeigen(); }).catch(() => alert("Einstellung konnte nicht gespeichert werden.")) });
   });
   el.querySelectorAll(".einst[data-id]").forEach(z => {
     const min = +z.dataset.min, max = +z.dataset.max, step = +z.dataset.step || 1, w = z.querySelector(".wert");
