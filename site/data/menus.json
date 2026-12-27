@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-25T11:27+01:00",
+ "aktualisiert": "2026-12-27T17:44+01:00",
  "wochen": [
   {
    "montag": "2026-12-21",
@@ -151,7 +151,7 @@
      "fehler": "",
      "notiz": "",
      "details": "",
-     "stand": "2026-12-25T11:27+01:00"
+     "stand": "2026-12-27T17:44+01:00"
     },
     {
      "id": "gemsli",
@@ -159,14 +159,14 @@
      "farbe": "#b5562f",
      "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
      "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
-     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2024/02/Gemse_einzeln.png",
+     "bild": "",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "",
-     "notiz": "In der Weihnachtswoche können wir keine Mittagsmenü anbieten.",
+     "fehler": "Kein Menübild gefunden",
+     "notiz": "",
      "details": "",
-     "stand": "2026-12-25T11:27+01:00"
+     "stand": "2026-12-27T17:44+01:00"
     }
    ]
   },
@@ -320,7 +320,7 @@
      "fehler": "",
      "notiz": "",
      "details": "",
-     "stand": "2026-12-25T11:27+01:00"
+     "stand": "2026-12-27T17:44+01:00"
     },
     {
      "id": "gemsli",
@@ -328,14 +328,14 @@
      "farbe": "#b5562f",
      "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
      "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
-     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2024/02/Gemse_einzeln.png",
+     "bild": "",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "",
-     "notiz": "In der Weihnachtswoche können wir keine Mittagsmenü anbieten.",
+     "fehler": "Kein Menübild gefunden",
+     "notiz": "",
      "details": "",
-     "stand": "2026-12-25T11:27+01:00"
+     "stand": "2026-12-27T17:44+01:00"
     }
    ]
   }
