@@ -21,6 +21,8 @@ from functools import lru_cache
 from urllib.parse import quote, urljoin
 
 import berit_menu
+import requests
+
 import netz
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (assistant-menu-reader)"}
@@ -107,13 +109,13 @@ TAG_KURZ = {"mo": 0, "di": 1, "mi": 2, "do": 3, "fr": 4, "sa": 5, "so": 6}
 MONATE = {"januar": 1, "jan": 1, "februar": 2, "feb": 2, "märz": 3, "maerz": 3, "mär": 3, "april": 4, "apr": 4,
           "mai": 5, "juni": 6, "jun": 6, "juli": 7, "jul": 7, "august": 8, "aug": 8, "september": 9, "sep": 9,
           "oktober": 10, "okt": 10, "november": 11, "nov": 11, "dezember": 12, "dez": 12}
-# "Mo 30. November Siedwurst, ..."
+# "Mo 30. November Siedwurst, ..." oder ausgeschrieben "Montag 28. Dezember Salat"
 # Das Gemsli setzt Mediävalziffern ("11." sieht aus wie "ıı."): die Texterkennung liest den Tag oft als
 # Buchstaben (o, l, I, i, |, ü …) oder mit Komma statt Punkt. Darum: Tag = beliebige 1–3 Zeichen vor dem
 # Monatsnamen; lässt er sich nicht lesen, wird das Datum aus dem Wochentag bestimmt.
 _MONATS_RE = "|".join(sorted(MONATE, key=len, reverse=True))
 GEMSLI_TAG_RE = re.compile(
-    rf"^(Mo|Di|Mi|Do|Fr|Sa|So)\b[\s.,:;]*(\S{{1,3}}?)[\s.,:;]*({_MONATS_RE})\b\.?\s*(.*)$", re.I)
+    rf"^(Mo(?:ntag)?|Di(?:enstag)?|Mi(?:ttwoch)?|Do(?:nnerstag)?|Fr(?:eitag)?|Sa(?:mstag)?|So(?:nntag)?)\b[\s.,:;]*(\S{{1,3}}?)[\s.,:;]*({_MONATS_RE})\b\.?\s*(.*)$", re.I)
 GEMSLI_PREIS_RE = re.compile(r"^(?:Fr|CHF)\.?\s*([0-9oOlIi|]{1,3}[.,][0-9oOlIi|–-]{1,2})\s*$", re.I)
 
 
@@ -126,7 +128,10 @@ def _gemsli_bilder() -> tuple[str, ...]:
     # Die Seite kommt gelegentlich ohne Menübild zurück (z. B. während sie bearbeitet wird oder aus einem
     # Zwischenspeicher) -> wie bei Netzfehlern nach einer Pause nochmals laden.
     for pause in (*netz.PAUSEN, None):
-        seite = netz.hole_mit_umweg(GEMSLI_SEITE, GEMSLI_SEITE_UMWEG, {**HEADERS, "X-Return-Format": "html"}, 60).text
+        antwort = netz.hole_mit_umweg(GEMSLI_SEITE, GEMSLI_SEITE_UMWEG, {**HEADERS, "X-Return-Format": "html"}, 60)
+        if getattr(antwort, "status_code", 200) >= 400:   # abgewiesen: nicht als «kein Bild» melden und nicht nachhaken
+            raise requests.HTTPError(f"Gemsli-Seite: HTTP {antwort.status_code}")
+        seite = antwort.text
         bilder = _gemsli_bilder_aus(seite)
         if bilder or pause is None:
             break
@@ -235,7 +240,7 @@ def _gemsli_lesen(text: str, montag: dt.date) -> list[Eintrag]:
         pm = GEMSLI_PREIS_RE.match(zeile)
         tm = None if pm else GEMSLI_TAG_RE.match(zeile)
         if tm:
-            wt = TAG_KURZ[tm.group(1).lower()]
+            wt = TAG_KURZ[tm.group(1)[:2].lower()]
             monat = MONATE[tm.group(3).lower()]
             jahr = montag.year + (montag.month == 12 and monat == 1) - (montag.month == 1 and monat == 12)
             try:
@@ -251,6 +256,8 @@ def _gemsli_lesen(text: str, montag: dt.date) -> list[Eintrag]:
             aktuell.preis = "CHF " + _ziffern(pm.group(1)).replace(",", ".")
             aktuell = None
         elif aktuell:
+            if aktuell.gericht.lower() in ("salat", "suppe"):   # Vorspeise steht allein auf der ersten Zeile
+                aktuell.gericht += ","
             aktuell.gericht = f"{aktuell.gericht} {zeile}".strip()
     # Woche des Menübilds: aus den sicher gelesenen Tagen (häufigster Montag); sonst die gesuchte Woche.
     # Jedes Gericht kommt dann auf seinen Wochentag – auch wenn die Zahl falsch gelesen wurde.

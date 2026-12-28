@@ -1,6 +1,9 @@
 """Tests für das Gemsli-Menü (Texterkennung des Menübilds) in quellen.py."""
 import datetime as dt
 
+import pytest
+import requests
+
 import quellen
 
 MONTAG = dt.date(2026, 11, 30)
@@ -228,3 +231,27 @@ def test_hole_mit_umweg_bei_verbindungsfehler(monkeypatch):
     r = quellen.netz.hole_mit_umweg(quellen.GEMSLI_SEITE, quellen.GEMSLI_SEITE_UMWEG)
     assert r.text == "über Umweg"
     assert aufgerufen == [quellen.GEMSLI_SEITE, quellen.GEMSLI_SEITE_UMWEG]
+
+
+def test_gemsli_lesen_ausgeschriebene_wochentage_ohne_preis():
+    # Festtagswoche ab 28.12.2026: ganze Tagesnamen, keine Preise, nur zwei Tage
+    text = ("Montag 28. Dezember Salat\nSchweinsschnitzel,\nRahmsauce, Nudeln,\nGemüse\n\n"
+            "Donnerstag 31. Dezember Salat\nSchweinsschnitzel paniert,\nPommes Frites, Gemüse\n")
+    e = quellen._gemsli_lesen(text, dt.date(2026, 12, 28))
+    assert e.sicher
+    assert [(x.datum, x.gericht, x.preis) for x in e] == [
+        ("2026-12-28", "Salat, Schweinsschnitzel, Rahmsauce, Nudeln, Gemüse", ""),
+        ("2026-12-31", "Salat, Schweinsschnitzel paniert, Pommes Frites, Gemüse", "")]
+
+
+def test_gemsli_abgewiesen_ist_kein_fehlendes_bild(monkeypatch):
+    aufrufe = []
+
+    class Antwort:
+        text, status_code = "403 Forbidden", 403
+
+    monkeypatch.setattr(quellen.netz.requests, "get", lambda *a, **k: aufrufe.append(1) or Antwort())
+    quellen._gemsli_bilder.cache_clear()
+    with pytest.raises(requests.HTTPError):
+        quellen._gemsli_bilder()
+    assert len(aufrufe) == 1

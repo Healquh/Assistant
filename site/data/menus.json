@@ -159,14 +159,27 @@
      "farbe": "#b5562f",
      "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
      "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
-     "bild": "",
+     "bild": "https://gemsli-teufen.ch/wp-content/uploads/2026/12/Bild-27.12.26-um-09.30.jpeg",
      "dokument": "",
-     "eintraege": [],
+     "eintraege": [
+      {
+       "datum": "2026-12-28",
+       "gericht": "Salat, Schweinsschnitzel, Rahmsauce, Nudeln, Gemüse",
+       "preis": "",
+       "rubrik": "Mittagsmenü"
+      },
+      {
+       "datum": "2026-12-31",
+       "gericht": "Salat, Schweinsschnitzel paniert, Pommes Frites, Gemüse",
+       "preis": "",
+       "rubrik": "Mittagsmenü"
+      }
+     ],
      "woche": [],
-     "fehler": "Kein Menübild gefunden",
+     "fehler": "",
      "notiz": "",
      "details": "",
-     "stand": "2026-12-28T11:33+01:00"
+     "stand": "2026-12-28T17:32+01:00"
     }
    ]
   },
@@ -198,10 +211,10 @@
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "Kein Menübild gefunden",
+     "fehler": "Für diese Woche ist noch kein Menü online.",
      "notiz": "",
      "details": "",
-     "stand": "2026-12-28T11:33+01:00"
+     "stand": "2026-12-28T17:32+01:00"
     }
    ]
   }
