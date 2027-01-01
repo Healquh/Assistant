@@ -1,5 +1,5 @@
 {
- "aktualisiert": "2026-12-31T11:32+01:00",
+ "aktualisiert": "2027-01-01T06:29+01:00",
  "wochen": [
   {
    "montag": "2026-12-28",
@@ -151,7 +151,7 @@
      "fehler": "",
      "notiz": "",
      "details": "",
-     "stand": "2026-12-31T11:32+01:00"
+     "stand": "2027-01-01T06:29+01:00"
     },
     {
      "id": "gemsli",
@@ -178,9 +178,8 @@
      "woche": [],
      "fehler": "",
      "notiz": "",
-     "details": "HTTPError: Gemsli-Seite: HTTP 401",
-     "stand": "2026-12-31T06:28+01:00",
-     "hinweis": "Website meldet einen Fehler · Stand 06:28"
+     "details": "",
+     "stand": "2027-01-01T06:29+01:00"
     }
    ]
   },
@@ -200,22 +199,22 @@
      "fehler": "Für diese Woche ist noch kein Wochenmenü online (verfügbar: Wochenmenü 14.12.2026, Wochenmenü 21.12.2026, Wochenmenü 28.12.2026).",
      "notiz": "",
      "details": "",
-     "stand": "2026-12-31T11:32+01:00"
+     "stand": "2027-01-01T06:29+01:00"
     },
     {
      "id": "gemsli",
-     "name": "Gemsli",
-     "farbe": "#777",
-     "link": "",
-     "info": "",
+     "name": "Gemsli Teufen",
+     "farbe": "#b5562f",
+     "link": "https://gemsli-teufen.ch/essen-oeber-dgasse-take-away/",
+     "info": "Bestellung bis 11:00 unter 071 333 11 44 · Abholung 11:30–13:00",
      "bild": "",
      "dokument": "",
      "eintraege": [],
      "woche": [],
-     "fehler": "Website meldet einen Fehler",
+     "fehler": "Für diese Woche ist noch kein Menü online.",
      "notiz": "",
-     "details": "HTTPError: Gemsli-Seite: HTTP 401",
-     "stand": "2026-12-31T11:32+01:00"
+     "details": "",
+     "stand": "2027-01-01T06:29+01:00"
     }
    ]
   }
